@@ -10,15 +10,37 @@ language plpgsql as $$ begin if not coalesce(value, false) then raise exception 
 \set brand '92000000-0000-0000-0000-000000000002'
 \set sponsor '92000000-0000-0000-0000-000000000003'
 \set sponsor_brand '92000000-0000-0000-0000-000000000004'
+\set renamed '92000000-0000-0000-0000-000000000005'
 
--- The same names tests/job-code.test.cjs checks against jobAbbrev.
-select pg_temp.ok(app.job_abbrev(name) = code, 'abbreviates ' || name || ' as ' || code || ', got ' || app.job_abbrev(name))
-  from (values ('Completeful','CMP'), ('POD HUT','POD'), ('JohnXSantos','JXS'), ('Completeful Brand','CB'), ('HTSLEGOODS','HTS'),
-    ('ZZMEDIA','ZZM'), ('The Print Lab','PL'), ('Acme','ACME'), ('Aeiou','AEI'), ('  ',''), ('Über Café 9','BER')) as t(name, code);
-select pg_temp.ok(app.job_abbrev(null) = '', 'a missing name has no code');
+-- The Master Client Registry, then codes from the name.
+select pg_temp.ok(app.client_code(name) = code, 'codes ' || name || ' as ' || code || ', got ' || app.client_code(name))
+  from (values ('JohnXSantos','JXS'), ('Promocut','PCUT'), ('Completeful','CMPL'), ('POD HUT','PODH'), ('Genresports','GNRS'),
+    ('StreetCrafter','SCRF'), ('From The Ground Up','FTGU'), ('Completeful Brand','CBRN'), ('HTSLEGOODS','HTSL'), ('ZZMEDIA','ZZMD'),
+    ('The Print Lab','PLB'), ('Acme','ACME'), ('Aeiou','AEIO'), ('  ',''), ('Über Café 9','BERC')) as t(name, code);
+select pg_temp.ok(app.client_code(null) = '', 'a missing name has no code');
 
-insert into public.channels(id, workspace_id, name) values (:'channel', :'ws', 'POD HUT');
+-- The same types tests/job-code.test.cjs checks against typeLetter.
+select pg_temp.ok(app.job_type_letter(k, l) = x, 'types ' || coalesce(l, 'nothing') || ' as ' || x || ', got ' || app.job_type_letter(k, l))
+  from (values ('shortform','Shortform','S'), ('youtube_video','YouTube Video','Y'), ('youtube_live','YouTube Live','Y'),
+    ('ad_promo','Ad / Promo','A'), ('youtube_shorts','YouTube Shorts','S'), ('blog','Blog Post','B'), ('upload','Upload','U'),
+    (null,null,'X')) as t(k, l, x);
+
+select to_char(statement_timestamp() at time zone coalesce((select timezone from public.workspace_settings where workspace_id = :'ws'), 'America/Chicago'), 'YYMM') as m \gset
+
+insert into public.channels(id, workspace_id, name) values (:'channel', :'ws', 'POD HUT'), (:'renamed', :'ws', 'Promocut');
 insert into public.accounts(id, workspace_id, name, type) values (:'sponsor', :'ws', 'Completeful', 'sponsor');
+select pg_temp.ok((select job_prefix from public.channels where id = :'channel') = 'PODH', 'a new channel gets its registry code');
+select pg_temp.ok((select job_prefix from public.accounts where id = :'sponsor') = 'CMPL', 'a new account gets its registry code');
+update public.channels set name = 'Promocut Studio' where id = :'renamed';
+select pg_temp.ok((select job_prefix from public.channels where id = :'renamed') = 'PCUT', 'a rebrand keeps the code');
+update public.channels set job_prefix = ' pcx ' where id = :'renamed';
+select pg_temp.ok((select job_prefix from public.channels where id = :'renamed') = 'PCX', 'a typed code is trimmed and uppercased');
+do $$ begin
+  update public.channels set job_prefix = 'TOOLONG' where id = '92000000-0000-0000-0000-000000000005';
+  raise exception 'FAIL: a five-letter code was accepted';
+exception when check_violation then null;
+end $$;
+
 insert into public.brand_kits(id, workspace_id, name, kind, channel_id, account_id) values
   (:'brand', :'ws', 'POD HUT', 'channel', :'channel', null),
   (:'sponsor_brand', :'ws', 'Completeful', 'sponsor', null, :'sponsor');
@@ -27,17 +49,23 @@ insert into public.ideas(id, workspace_id, brand_id, title, author_id, stage, bo
   ('92000000-0000-0000-0000-000000000012', :'ws', :'brand', 'Long two', :'admin', 'ready', array['x'], 'long_form'),
   ('92000000-0000-0000-0000-000000000013', :'ws', :'brand', 'Reel one', :'admin', 'ready', array['x'], 'reel'),
   ('92000000-0000-0000-0000-000000000014', :'ws', :'sponsor_brand', 'Sponsor reel', :'admin', 'ready', array['x'], 'reel');
--- A number typed by hand in the same series is counted, whatever its case or padding.
+-- A number typed by hand in the same series is counted, whatever its case or padding. Old-style numbers are not.
 insert into public.projects(workspace_id, job_code, title, status_id)
-  select :'ws', 'pod-lf04', 'Typed by hand', id from public.project_statuses where workspace_id = :'ws' limit 1;
+  select :'ws', code, 'Typed by hand', (select id from public.project_statuses where workspace_id = :'ws' limit 1)
+    from (values ('podh-y' || :'m' || '-4'), ('POD-LF9'), ('PODH-S' || :'m' || '-07')) as t(code);
+-- Deleting a project retires its number.
+delete from public.projects where workspace_id = :'ws' and job_code = 'PODH-S' || :'m' || '-07';
+select pg_temp.ok((select last_seq from public.job_number_series where workspace_id = :'ws' and prefix = 'PODH-S' || :'m' || '-') = 7, 'the series remembers the deleted number');
 
 set local role authenticated;
 set local request.jwt.claims = '{"role":"authenticated","aal":"aal1"}';
 select set_config('request.jwt.claim.sub', :'admin', true);
-select pg_temp.ok(public.approve_idea_project('92000000-0000-0000-0000-000000000011')->>'job' = 'POD-LF5', 'long form continues the channel series');
-select pg_temp.ok(public.approve_idea_project('92000000-0000-0000-0000-000000000012')->>'job' = 'POD-LF6', 'the next approval takes the next number');
-select pg_temp.ok(public.approve_idea_project('92000000-0000-0000-0000-000000000013')->>'job' = 'POD-RLS1', 'reels count on their own');
-select pg_temp.ok(public.approve_idea_project('92000000-0000-0000-0000-000000000014')->>'job' = 'CMP-RLS1', 'a sponsor brand without a channel uses the sponsor');
-select pg_temp.ok(public.approve_idea_project('92000000-0000-0000-0000-000000000011')->>'job' = 'POD-LF5', 'a retry keeps the number');
+select pg_temp.ok((public.approve_idea_project('92000000-0000-0000-0000-000000000011')->>'job') = ('PODH-Y' || :'m' || '-05'), 'long form continues the channel series');
+select pg_temp.ok((public.approve_idea_project('92000000-0000-0000-0000-000000000012')->>'job') = ('PODH-Y' || :'m' || '-06'), 'the next approval takes the next number');
+select pg_temp.ok((public.approve_idea_project('92000000-0000-0000-0000-000000000013')->>'job') = ('PODH-S' || :'m' || '-08'), 'shorts count on their own and skip the retired number');
+select pg_temp.ok((public.approve_idea_project('92000000-0000-0000-0000-000000000014')->>'job') = ('CMPL-S' || :'m' || '-01'), 'a sponsor brand without a channel uses the sponsor code');
+select pg_temp.ok((public.approve_idea_project('92000000-0000-0000-0000-000000000011')->>'job') = ('PODH-Y' || :'m' || '-05'), 'a retry keeps the number');
+select pg_temp.ok((select last_seq from public.job_number_series where workspace_id = :'ws' and prefix = 'PODH-Y' || :'m' || '-') = 6, 'members read the series');
 select pg_temp.ok(not has_function_privilege('authenticated', 'app.next_job_code(uuid,text,text,text)', 'execute'), 'the generator is not callable from the API');
+select pg_temp.ok(not exists(select 1 from pg_policies where tablename = 'job_number_series' and cmd <> 'SELECT'), 'only the trigger writes the series');
 rollback;
