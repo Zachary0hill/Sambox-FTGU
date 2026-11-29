@@ -41,6 +41,18 @@ do $$ begin
 exception when check_violation then null;
 end $$;
 
+-- Registry rule 2: a code belongs to one client. A made-up code moves to a free one, a typed duplicate is refused,
+-- and the account of the same client shares its channel's code.
+insert into public.channels(id, workspace_id, name) values ('92000000-0000-0000-0000-000000000006', :'ws', 'Pod Hutch');
+select pg_temp.ok((select job_prefix from public.channels where id = '92000000-0000-0000-0000-000000000006') = 'PODA', 'a made-up code that is taken moves to a free one');
+do $$ begin
+  update public.channels set job_prefix = 'PODH' where id = '92000000-0000-0000-0000-000000000005';
+  raise exception 'FAIL: a duplicate client code was accepted';
+exception when unique_violation then null;
+end $$;
+insert into public.accounts(id, workspace_id, name, type) values ('92000000-0000-0000-0000-000000000007', :'ws', 'pod hut', 'client');
+select pg_temp.ok((select job_prefix from public.accounts where id = '92000000-0000-0000-0000-000000000007') = 'PODH', 'the same client''s account shares the channel code');
+
 insert into public.brand_kits(id, workspace_id, name, kind, channel_id, account_id) values
   (:'brand', :'ws', 'POD HUT', 'channel', :'channel', null),
   (:'sponsor_brand', :'ws', 'Completeful', 'sponsor', null, :'sponsor');
@@ -68,4 +80,25 @@ select pg_temp.ok((public.approve_idea_project('92000000-0000-0000-0000-00000000
 select pg_temp.ok((select last_seq from public.job_number_series where workspace_id = :'ws' and prefix = 'PODH-Y' || :'m' || '-') = 6, 'members read the series');
 select pg_temp.ok(not has_function_privilege('authenticated', 'app.next_job_code(uuid,text,text,text)', 'execute'), 'the generator is not callable from the API');
 select pg_temp.ok(not exists(select 1 from pg_policies where tablename = 'job_number_series' and cmd <> 'SELECT'), 'only the trigger writes the series');
+
+-- Workspace Settings > Client codes changes a code on every channel and account that carries it.
+select pg_temp.ok(public.set_client_code(:'ws', 'podh', ' phut ') = 2, 'a code change reaches the channel and its account');
+select pg_temp.ok((select job_prefix from public.accounts where id = '92000000-0000-0000-0000-000000000007') = 'PHUT', 'the account follows');
+select pg_temp.ok((public.approve_idea_project('92000000-0000-0000-0000-000000000011')->>'job') = ('PODH-Y' || :'m' || '-05'), 'existing numbers keep the old code');
+do $$ begin
+  perform public.set_client_code('20000000-0000-0000-0000-000000000001', 'PHUT', 'CMPL');
+  raise exception 'FAIL: a code another client holds was accepted';
+exception when unique_violation then null;
+end $$;
+do $$ begin
+  perform public.set_client_code('20000000-0000-0000-0000-000000000001', 'PHUT', 'P1');
+  raise exception 'FAIL: a malformed code was accepted';
+exception when invalid_parameter_value then null;
+end $$;
+do $$ begin
+  perform public.set_client_code('20000000-0000-0000-0000-000000000001', 'NOPE', 'ZZZZ');
+  raise exception 'FAIL: changing a code nobody has was accepted';
+exception when insufficient_privilege then null;
+end $$;
+select pg_temp.ok(not has_function_privilege('anon', 'public.set_client_code(uuid,text,text)', 'execute'), 'signed-out callers cannot change codes');
 rollback;

@@ -1596,6 +1596,8 @@ export default function StudioView({ V }) {
                           </>
                         ) : null}
                         {" "}
+                        {V.adm.wsClients ? V.clientRegistry : null}
+                        {" "}
                         {V.adm.wsAi ? <AiUsage /> : null}
                         {" "}
                         {V.adm.wsInteg ? (

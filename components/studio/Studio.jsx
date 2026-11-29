@@ -7,6 +7,7 @@ import StudioView from './StudioView';
 import { startActivityTracking } from '@/lib/activity-tracking';
 import UploadStatus from './UploadStatus';
 import DevNotes, { openDevNotes } from './DevNotes';
+import ClientRegistry from './ClientRegistry';
 import NotificationBanners from './NotificationBanners';
 
 const DEV_NOTE_ROLES = ['admin', 'manager', 'editor', 'designer'];
@@ -342,6 +343,8 @@ export default function Studio({ initialPath, initialProject }) {
   const notesRole = DEV_NOTE_ROLES.includes(me.uiRole);
   V.devNotes = notesRole ? <DevNotes people={D.directory} projects={D.rows} navigation={V.navItems} sb={sb} me={me} workspaceId={ctx.workspace_id} admin={me.uiRole === 'admin'} /> : null;
   V.devNotesOpen = notesRole ? openDevNotes : null;
+  // Workspace Settings > Client codes: the client code that starts every project number.
+  V.clientRegistry = s.nav === 'workspace' ? <ClientRegistry channels={D.channels} accounts={D.accounts} jobs={D.rows.map((r) => r.job)} canEdit={me.uiRole === 'admin'} onSetCode={A.setClientCode} onAdd={A.addChannel} /> : null;
   V.bannerLayer = <NotificationBanners items={V.inbox.banners} onMore={V.inbox.bannersMore} />;
   // Automations > New flow and the flow builder canvas (s.flowOpen: 'new' or a workflow id).
   V.workflowHub = me.uiRole === 'admin' && s.nav === 'auto' ? <WorkflowHub D={D} A={A} s={s} set={set} /> : null;

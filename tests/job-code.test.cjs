@@ -51,3 +51,13 @@ test('a deleted project\'s number is not handed out again', () => {
   const o = { date: NOV, timeZone: 'America/Chicago', series: [{ prefix: 'PODH-S2611-', last_seq: 6 }, { prefix: 'PODH-Y2611-', last_seq: 40 }] };
   assert.equal(nextJob('PODH', { key: 'shortform', label: 'Shortform' }, ['PODH-S2611-04'], o), 'PODH-S2611-07');
 });
+
+test('the client registry lists one row per code with its clients and project count', () => {
+  const { registryRows } = loader()('components/studio/ClientRegistry.jsx');
+  const rows = registryRows(
+    [{ name: 'POD HUT', job_prefix: 'PODH' }, { name: 'Completeful', job_prefix: 'CMPL' }, { name: 'Completeful Brand', job_prefix: 'CMPL' }],
+    [{ name: 'completeful', job_prefix: 'CMPL' }],
+    ['CMPL-S2611-01', 'cmpl-y2611-02', 'PODH-S2611-01', 'POD-LF3', null]);
+  assert.deepEqual(rows.map((r) => [r.code, r.names.join('|'), r.channels, r.accounts, r.projects]),
+    [['CMPL', 'Completeful|Completeful Brand', 2, 1, 2], ['PODH', 'POD HUT', 1, 0, 1]]);
+});
