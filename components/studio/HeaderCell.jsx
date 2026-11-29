@@ -178,6 +178,7 @@ function HeaderMenu({ h, dark }) {
             <span style={css('font-size: 12px; font-weight: 500; color: var(--muted-2)')}>{h.typeLabel}</span>
           </div>
         )}
+        {m.legacyNote ? <p role="note" style={css('margin: 0 0 6px; padding: 8px 10px; border-radius: 10px; background: var(--amber-soft); color: var(--amber-ink); font-size: 12px; line-height: 1.45')}>{m.legacyNote}</p> : null}
         {m.canEditProperty ? <MenuRow icon={HI.sliders} label="Edit property" onClick={() => act(m.editProperty)} /> : null}
         {m.canEditProperty && !m.canChangeType ? <Divider /> : null}
         {m.canChangeType ? <><MenuRow icon={HI.swap} label="Change type" meta={h.typeLabel} sub active={sub === 'type'} aria-expanded={sub === 'type'} onClick={toggleSub} /><Divider /></> : null}

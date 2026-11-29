@@ -7,8 +7,8 @@ const ROLE_NAME: Record<MemberContext['role'], string> = {
 
 // What each role sees in the left nav, so help answers match the member's own screens.
 const PAGES: Record<MemberContext['role'], string> = {
-  manager: 'Daily, Projects, Ideas & Research, Brand, Inbox, Content, Performance, Clients & Sponsors, and personal Settings. Operational permissions are configured by a Super Admin.',
-  super_admin: 'Daily (this assistant), Projects, Ideas & Research, Brand, Inbox, Content, and the admin pages: Users, Roles & Permissions, Workload, Clients & Sponsors, Finance, Automations, Activity Log, Workspace Settings (including Integrations).',
+  manager: 'Daily, Ideas & Research, Projects, Brand, Inbox, Content, Performance, Clients & Sponsors, and personal Settings. Operational permissions are configured by a Super Admin.',
+  super_admin: 'Daily (this assistant), Ideas & Research, Projects, Brand, Inbox, Content, and the admin pages: Users, Roles & Permissions, Workload, Clients & Sponsors, Finance, Automations, Activity Log, Workspace Settings (including Integrations).',
   editor: 'Projects (their edit queue), Brand, Inbox, Settings.',
   designer: 'Projects (their design queue), Ideas & Research, Brand, Inbox, Settings.',
   sponsor: 'My Projects (their account\'s projects), Ideas & Research, My Brand, Inbox, Settings.',

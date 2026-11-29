@@ -188,6 +188,7 @@ export default function PropertySheet({ p, dark }) {
           ))}
         </div>
 
+        {p.legacyNote ? <p role="note" style={css('margin: 6px 8px 2px; padding: 8px 10px; border-radius: 10px; background: var(--amber-soft); color: var(--amber-ink); font-size: 12px; line-height: 1.45')}>{p.legacyNote}</p> : null}
         {p.canDuplicate || p.canDelete ? (
           <>
             <Divider />
