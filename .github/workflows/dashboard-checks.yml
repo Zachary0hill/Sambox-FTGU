@@ -1,0 +1,54 @@
+name: Dashboard checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  dashboard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: dashboard_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s
+          --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Install locked dependencies
+        run: corepack pnpm install --frozen-lockfile
+      - name: Lint
+        run: corepack pnpm run lint
+      - name: Run unit and connector tests
+        run: node --test tests/*.test.cjs scripts/check-integrations.cjs scripts/check-vidiq.cjs
+      - name: Exercise database transactions
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGDATABASE: dashboard_test
+          PGPASSWORD: fixture
+        run: |
+          python3 tests/completion-bootstrap.py | psql -X -v ON_ERROR_STOP=1 -q
+          psql -X -f tests/dev-note-followups-db.sql
+          psql -X -f tests/dashboard-adjustments-db.sql
+          psql -X -f tests/board-retries-db.sql
+      - name: Build dashboard
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder
+        run: corepack pnpm run build
