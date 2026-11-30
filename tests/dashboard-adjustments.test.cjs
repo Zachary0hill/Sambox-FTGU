@@ -41,6 +41,46 @@ test('project selection follows create permission and duplicating selects only t
   assert.equal(typeof admin.del, 'function');
 });
 
+test('lost project and brand replies reuse their request IDs after a tab reload', async () => {
+  const storage = new Map();
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: {
+    getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value),
+    removeItem: key => storage.delete(key),
+  } });
+  try {
+    for (const operation of ['duplicate', 'brand']) {
+      const received = [];
+      let calls = 0;
+      const sb = { rpc: async (name, args) => {
+        calls++;
+        assert.equal(name, operation === 'duplicate' ? 'duplicate_board_projects' : 'create_board_brand');
+        received.push(args.p_request);
+        if (calls === 1) return { error: { message: 'Connection lost after commit' } };
+        return { data: operation === 'duplicate' ? ['copy'] : 'kit' };
+      } };
+      const loadActions = () => loader()('lib/studio/actions.js').makeActions({
+        sb, getD: () => ({ ws: { id: 'ws' } }), getMe: () => ({ id: 'actor' }),
+        toast() {}, reload: async () => {},
+      });
+      const send = actions => operation === 'duplicate' ? actions.duplicateProjects([{ id: 'source' }])
+        : actions.createBrand({ name: 'Channel', kind: 'channel', account: 'new' });
+      if (operation === 'duplicate') assert.deepEqual(await send(loadActions()), []);
+      else await assert.rejects(send(loadActions()), e => e.message.includes('Connection lost'));
+      const afterRefresh = loadActions();
+      await Promise.all([send(afterRefresh), send(afterRefresh)]);
+      assert.equal(calls, 2);
+      assert.equal(received[0], received[1]);
+      await send(afterRefresh);
+      assert.notEqual(received[1], received[2]);
+      assert.equal(storage.size, 0);
+    }
+  } finally {
+    if (previous) Object.defineProperty(globalThis, 'sessionStorage', previous);
+    else delete globalThis.sessionStorage;
+  }
+});
+
 function reporting() {
   const f = fixture('manager');
   f.D.reportingConnections = [{ provider: 'buffer', status: 'connected', last_synced_at: f.now.toISOString() }];
