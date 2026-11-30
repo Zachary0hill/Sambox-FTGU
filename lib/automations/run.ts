@@ -496,13 +496,13 @@ async function notifyApproval(ctx: Ctx, ask: PendingApproval) {
 
 // A Super Admin's decision on a waiting approval. The run is queued again and the runner carries on (approved) or
 // stops it (rejected). body: an edited message for the step the approval covers.
-export async function decideApproval(workspaceId: string, runId: string, who: { id: string; name: string }, decision: 'approve' | 'reject', body?: string) {
+export async function decideApproval(workspaceId: string, runId: string, who: { id: string; name: string }, decision: 'approve' | 'reject', stepId: string, askedAt: string, body?: string) {
   const admin = supabaseAdmin();
   const cur = await admin.from('automation_runs').select('id, status, output').eq('id', runId).eq('workspace_id', workspaceId).maybeSingle();
   if (cur.error || !cur.data) return { status: 404 as const, error: 'That approval was not found.' };
   const out = (cur.data.output || {}) as Output;
   const ask = out.approval;
-  if (cur.data.status !== 'retry' || !ask) return { status: 409 as const, error: 'This approval was already decided, or the run has moved on.' };
+  if (cur.data.status !== 'retry' || !ask || ask.stepId !== stepId || ask.askedAt !== askedAt) return { status: 409 as const, error: 'This approval was already decided, or the run has moved on.' };
   const next: Output = {
     ...out, waiting: false, approval: null,
     approvals: { ...(out.approvals || {}), [ask.stepId]: { decision: decision === 'approve' ? 'approved' : 'rejected', by: who.name, byId: who.id, at: new Date().toISOString() } },
@@ -510,9 +510,11 @@ export async function decideApproval(workspaceId: string, runId: string, who: { 
     log: (out.log || []).concat([{ at: new Date().toISOString(), text: (decision === 'approve' ? 'Approved by ' : 'Rejected by ') + who.name + '.' }]),
   };
   // Only a run still waiting on this approval moves: two Super Admins deciding at once cannot both win.
-  const res = await admin.from('automation_runs').update({ status: 'queued', next_attempt_at: null, output: next }).eq('id', runId).eq('workspace_id', workspaceId).eq('status', 'retry').select('id');
+  const res = await admin.rpc('commit_automation_decision', {
+    p_workspace: workspaceId, p_run: runId, p_step: stepId, p_asked_at: askedAt, p_previous: out, p_output: next,
+  });
   if (res.error) return { status: 500 as const, error: res.error.message };
-  if (!(res.data || []).length) return { status: 409 as const, error: 'This approval was already decided.' };
+  if (!res.data) return { status: 409 as const, error: 'This approval expired or changed. Review the current step.' };
   return { status: 200 as const };
 }
 

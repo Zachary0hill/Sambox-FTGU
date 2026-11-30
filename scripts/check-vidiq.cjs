@@ -39,7 +39,7 @@ function loadTs(relative) {
   return mod.exports;
 }
 const ORIGINAL_CALL = client.callTool;
-const { default: provider, vidiqTools, vidiqToolNames, DEFAULT_TOOLS } = loadTs('lib/integrations/providers/vidiq.ts');
+const { default: provider, vidiqChannelStats, vidiqTools, vidiqToolNames, DEFAULT_TOOLS } = loadTs('lib/integrations/providers/vidiq.ts');
 const { runSource } = loadTs('lib/research/sources.ts');
 const definition = (name, destructiveHint = false) => ({
   name, inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
@@ -130,6 +130,23 @@ test('research reads videos out of the live markdown answer', async () => {
     });
     assert.equal(findings[1].views, 3900);
     assert.equal(findings[1].snippet, 'Outlier score 33x');
+  } finally {
+    client.callTool = ORIGINAL_CALL;
+  }
+});
+
+test('channel performance preserves zero and unavailable counts and returns only display fields', async () => {
+  const channel = { channelId: 'UCtest', handle: '@test', subscriberCount: 0, viewCount: 3, videoCount: null, email: 'private@example.test' };
+  client.callTool = async (request) => {
+    calls.push(request);
+    return { content: [{ type: 'text', text: JSON.stringify({ channels: [channel] }) }] };
+  };
+  try {
+    assert.deepEqual(await vidiqChannelStats('offline-test'), [{ id: 'UCtest', name: '@test', subscribers: 0, views: 3, videos: null }]);
+    assert.equal(calls[0].name, 'vidiq_user_channels');
+    channel.channelId = '';
+    await assert.rejects(vidiqChannelStats('offline-test'), /without an ID/);
+    assert.equal(closed, 2);
   } finally {
     client.callTool = ORIGINAL_CALL;
   }

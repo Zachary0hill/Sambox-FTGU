@@ -85,6 +85,11 @@ export default function StatusPicker({ p, dark }) {
         ))}
         {!flat.length ? <p style={css('margin: 0; padding: 8px 10px; font-size: 13px; color: var(--muted-2)')}>No statuses match.</p> : null}
       </div>
+      {p.requestEdits ? <>
+        <Divider />
+        <MenuLabel>Editor status</MenuLabel>
+        <MenuRow onClick={p.requestEdits}>Mark as Needs Edits</MenuRow>
+      </> : null}
     </Popover>
   );
 }

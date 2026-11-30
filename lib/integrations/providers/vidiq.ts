@@ -90,6 +90,28 @@ export async function vidiqTools(client: MCPClient, config: Config): Promise<Too
   return out;
 }
 
+// This read-only MCP tool returns lifetime totals for the channels on the connected account.
+// Publication-date metrics on Performance use a different denominator.
+export async function vidiqChannelStats(apiKey: string) {
+  const client = await vidiqClient(apiKey);
+  try {
+    const raw = await callVidiq(client, 'vidiq_user_channels', {});
+    const result = JSON.parse(raw);
+    if (!Array.isArray(result?.channels)) throw new Error('vidIQ returned an unreadable channel list.');
+    const count = (v: unknown) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? v : null;
+    return result.channels.map((row: Record<string, unknown>) => {
+      if (!row || typeof row.channelId !== 'string' || !row.channelId) throw new Error('vidIQ returned a channel without an ID.');
+      return {
+        id: row.channelId,
+        name: typeof row.title === 'string' && row.title || typeof row.handle === 'string' && row.handle || row.channelId,
+        subscribers: count(row.subscriberCount), views: count(row.viewCount), videos: count(row.videoCount),
+      };
+    });
+  } finally {
+    await client.close().catch(() => {});
+  }
+}
+
 const provider: ProviderModule = {
   // Connects and lists tools (free, no credits). Fails when none of the picked tool names exist, listing the real ones.
   async verify(secret, config) {

@@ -190,7 +190,7 @@ export default function WorkflowHub({ D, A, s, set }) {
   const decide = async (a, decision) => {
     if (busy) return;
     setBusy(a.id);
-    const ok = await A.decideApproval(a.id, decision);
+    const ok = await A.decideApproval(a, decision);
     setBusy('');
     if (ok) say(decision === 'approve' ? 'Approved. ' + a.workflow + ' continues.' : 'Rejected. The run stopped.');
   };
@@ -374,7 +374,7 @@ export default function WorkflowHub({ D, A, s, set }) {
         {tab === 'approvals' ? (
           <div style={css('display: flex; flex-direction: column; gap: 12px;')}>
             {appr.map((a) => (
-              <article key={a.id} style={css('border: 1px solid ' + T.border + '; border-radius: ' + R.card + 'px; background: ' + T.surface + '; padding: 18px; display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start;')}>
+              <article key={[a.id, a.stepId, a.waitingSince].join('/')} style={css('border: 1px solid ' + T.border + '; border-radius: ' + R.card + 'px; background: ' + T.surface + '; padding: 18px; display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start;')}>
                 <div style={css('flex: 1 1 380px; display: flex; flex-direction: column; gap: 8px; min-width: 0;')}>
                   <div style={css('display: flex; gap: 10px; flex-wrap: wrap; align-items: center;')}>
                     <span style={css('background: ' + T.warnBg + '; color: ' + T.warnInk + '; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600;')}>Waiting on you</span>

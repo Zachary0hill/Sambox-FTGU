@@ -49,6 +49,8 @@ export async function POST(request: Request, ctx: RouteContext<'/api/integration
     // A rejected draft says nothing about the health of the credentials/config that remain saved.
     return deny(def.name + ' could not connect: ' + safeError(problem), 400);
   }
+  // OAuth verification can rotate a saved refresh token during a settings-only edit.
+  if (secret.refreshToken !== saved?.secret.refreshToken) changedSecret = true;
 
   const first = def.fields.find((f) => f.secret);
   const hint = first && secret[first.key] ? secret[first.key].slice(-4) : null;

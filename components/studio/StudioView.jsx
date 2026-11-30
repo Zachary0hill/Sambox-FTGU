@@ -1166,7 +1166,7 @@ export default function StudioView({ V }) {
                           <path d="M10.5 10.5L14 14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"></path>
                         </svg>
                         {" "}
-                        <input id="log-search" type="search" placeholder="Search people or projects" onChange={V.adm.onLogSearch} style={css(V.ui.search)} />
+                        <input id="log-search" type="search" value={V.adm.logQuery} placeholder="Search people or projects" onChange={V.adm.onLogSearch} style={css(V.ui.search)} />
                       </div>
                       {" "}
                       {(V.adm.logTabs || []).map((lt, lt__i) => (
@@ -1232,7 +1232,7 @@ export default function StudioView({ V }) {
                     {/* app: Activity Log pages past the newest 400 */}
                     <div style={css("display: flex; flex-wrap: wrap; align-items: center; gap: 12px")}>
                       <p style={css("margin: 0; font-size: 13px; color: var(--muted)")}>{V.adm.logCount}</p>
-                      {V.adm.canLoadOlder ? <button type="button" disabled={V.adm.logBusy} onClick={V.adm.loadOlder} style={css(V.ui.btnGhost)}>{V.adm.logBusy ? 'Loading…' : 'Load older'}</button> : null}
+                      {V.adm.canLoadOlder ? <button type="button" disabled={V.adm.logBusy} onClick={V.adm.loadOlder} style={css(V.ui.btnGhost)}>{V.adm.logBusy ? 'Loading…' : V.adm.logError ? 'Retry' : 'Load older'}</button> : null}
                     </div>
                   </>
                 ) : null}

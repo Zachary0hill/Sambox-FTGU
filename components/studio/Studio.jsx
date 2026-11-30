@@ -1,7 +1,7 @@
 'use client';
 // The board talks to an imperative data layer (Supabase client, realtime, optimistic writes). Actions read the
 // latest data and member through refs at event time, which the React Compiler lint rules cannot see.
-/* eslint-disable react-hooks/refs, react-hooks/preserve-manual-memoization */
+/* eslint-disable react-hooks/refs */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import StudioView from './StudioView';
 import { startActivityTracking } from '@/lib/activity-tracking';
@@ -18,8 +18,9 @@ import RunDetail from './workflow/RunDetail';
 import ApprovalDetail from './workflow/ApprovalDetail';
 import Connectors, { ConnectorsReturn } from './workflow/Connectors';
 import { supabaseBrowser } from '@/lib/supabase/client';
+import { useActivityHistory } from '@/lib/studio/activity-history';
 import { readAll } from '@/lib/studio/paging';
-import { loadContext, loadWorkspace, loadPortalDetail } from '@/lib/studio/load';
+import { loadContext, loadWorkspace, workspaceSection, updatedProjectRow, loadPortalDetail } from '@/lib/studio/load';
 import { makeActions } from '@/lib/studio/actions';
 import { computeVals } from '@/lib/studio/vals';
 import { UI_ROLE, first } from '@/lib/studio/model';
@@ -92,6 +93,10 @@ export default function Studio({ initialPath, initialProject }) {
   const meRef = useRef(null);
   const loading = useRef(false);
   const again = useRef(false);
+  const subscription = useRef(null);
+  const section = workspaceSection(s?.flowOpen ? 'auto' : s?.nav || navFromPath(initialPath || '/'));
+  const sectionRef = useRef(section);
+  sectionRef.current = section;
 
   const setD = useCallback((fn) => setDState((prev) => { const next = typeof fn === 'function' ? fn(prev) : fn; dRef.current = next; return next; }), []);
   const set = useCallback((o) => setS(prev => {
@@ -126,10 +131,23 @@ export default function Studio({ initialPath, initialProject }) {
       if (!c) { setError('no-access'); return; }
       // Keep the same object when nothing changed: the realtime channel and other effects key on ctx, and a new
       // object on every reload re-subscribed, which reloaded again (4-5 full loads per page visit).
+      const key = c.workspace_id + '/' + c.user_id;
+      if (subscription.current?.key !== key) {
+        let ready;
+        const promise = new Promise(resolve => { ready = resolve; });
+        subscription.current = { key, ready, promise, snapshotStarted: false };
+      }
       setCtx((prev) => (prev && JSON.stringify(prev) === JSON.stringify(c) ? prev : c));
-      const data = await loadWorkspace(sb, c, readAcct());
-      // Older Activity Log pages loaded on demand survive the reload (the loader reads the newest 400).
-      setD((prev) => ({ ...data, portalDetail: prev ? prev.portalDetail : {}, projectActivity: prev ? prev.projectActivity || {} : {}, olderActivity: prev ? prev.olderActivity || [] : [], activityEnd: prev ? !!prev.activityEnd : false }));
+      const channel = subscription.current;
+      // Static workspace settings can load during the handshake. Mutable board reads start after subscription.
+      const ready = channel.snapshotStarted ? Promise.resolve() :
+        Promise.race([channel.promise, new Promise(resolve => setTimeout(resolve, 1200))]).then(() => { channel.snapshotStarted = true; });
+      const requested = sectionRef.current;
+      const data = await loadWorkspace(sb, c, readAcct(), requested, ready);
+      if (requested !== sectionRef.current) { again.current = true; return; }
+      data.loadedSection = requested;
+      data.refreshedAt = new Date().toISOString();
+      setD((prev) => ({ ...data, portalDetail: prev ? prev.portalDetail : {}, projectActivity: prev ? prev.projectActivity || {} : {} }));
       setS((prev) => prev || initialUi(c, data, initialPath, initialProject));
       setError('');
     } catch (err) {
@@ -151,16 +169,12 @@ export default function Studio({ initialPath, initialProject }) {
 
   const switchAccount = useCallback((id) => { writeAcct(id); set({ openJob: '' }); reload(); }, [reload, set]);
 
-  useEffect(() => { reload(); }, [reload]);
+  useEffect(() => { reload(); }, [reload, section]);
   useEffect(() => {
     if (!ctx?.user_id || !ctx?.workspace_id || mfa || error) return;
     return startActivityTracking(() => sb.rpc('record_dashboard_activity', { p_workspace_id: ctx.workspace_id }));
   }, [sb, ctx?.user_id, ctx?.workspace_id, mfa, error]);
-  useEffect(() => {
-    const reconnect = () => reload();
-    window.addEventListener('online', reconnect);
-    return () => window.removeEventListener('online', reconnect);
-  }, [reload]);
+
 
   // Connector cards open the matching credential form, including cards below the fold.
   useEffect(() => {
@@ -230,16 +244,49 @@ export default function Studio({ initialPath, initialProject }) {
     if (!rtWs) return;
     let t = null;
     const bump = () => { clearTimeout(t); t = setTimeout(() => reload(), 350); };
+    const channel = subscription.current;
     const ch = sb.channel('board-' + rtWs);
     ['projects', 'project_edits', 'project_thumbnails', 'sponsorships', 'comments', 'project_assets', 'distribution_tasks', 'inbox_items', 'research_runs',
       'ideas', 'ideas_rules', 'idea_board_columns', 'idea_comments', 'project_checklist', 'project_last_edit', 'automation_runs', 'project_publish', 'buffer_publications', 'content_entries'].forEach((table) =>
-      ch.on('postgres_changes', { event: '*', schema: 'public', table }, bump));
+      ch.on('postgres_changes', { event: '*', schema: 'public', table }, event => {
+        const data = dRef.current;
+        if (sectionRef.current === 'projects' && data?.loadedSection === 'projects' && !data.account && !loading.current) {
+          const rec = event.new;
+          const id = table === 'projects' ? rec?.id : rec?.project_id;
+          const row = id && data.rows.find(r => r.id === id);
+          if (table === 'projects' && event.eventType === 'UPDATE' && updatedProjectRow(data, row, rec)) {
+            setD(d => ({ ...d, rows: d.rows.map(r => r.id === id ? updatedProjectRow(d, r, rec) || r : r) }));
+            return;
+          }
+          if (table === 'project_last_edit' && row && rec?.edited_at) {
+            setD(d => ({ ...d, rows: d.rows.map(r => r.id === id ? { ...r, lastEditedAt: rec.edited_at,
+              lastEditedById: rec.user_id, lastEditedBy: d.people[rec.user_id]?.name || '' } : r) }));
+            return;
+          }
+        }
+        if (table === 'content_entries' && sectionRef.current !== 'reporting') return;
+        if (table === 'automation_runs' && !['auto','ideas'].includes(sectionRef.current)) return;
+        bump();
+      }));
+    ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'activity_log', filter: 'workspace_id=eq.' + rtWs }, ({ new: entry }) => {
+      if (sectionRef.current !== 'projects' || loading.current) { bump(); return; }
+      setD(d => d ? { ...d, activity: [entry, ...d.activity.filter(x => x.id !== entry.id)].slice(0,40),
+        projectActivity: entry.project_id && d.projectActivity?.[entry.project_id] ? { ...d.projectActivity,
+          [entry.project_id]: [entry, ...d.projectActivity[entry.project_id].filter(x => x.id !== entry.id)] } : d.projectActivity } : d);
+    });
     ch.on('postgres_changes', { event: '*', schema: 'public', table: 'invite_deliveries', filter: 'workspace_id=eq.' + rtWs }, bump);
     ch.on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: 'user_id=eq.' + rtUser }, bump);
     // If the realtime connection drops, poll every 45 seconds while the tab is visible, and catch up when the tab
     // comes back or the network returns.
     let live = false;
-    ch.subscribe((status) => { const was = live; live = status === 'SUBSCRIBED'; if (live && !was) bump(); });
+    ch.subscribe((status) => {
+      const was = live;
+      live = status === 'SUBSCRIBED';
+      if (live && !was) {
+        channel.ready();
+        if (channel.snapshotStarted) bump();
+      }
+    });
     const poll = setInterval(() => { if (!live && document.visibilityState === 'visible') reload(); }, 45000);
     const wake = () => { if (document.visibilityState === 'visible') bump(); };
     document.addEventListener('visibilitychange', wake);
@@ -248,7 +295,7 @@ export default function Studio({ initialPath, initialProject }) {
       clearTimeout(t); clearInterval(poll); sb.removeChannel(ch);
       document.removeEventListener('visibilitychange', wake); window.removeEventListener('online', wake);
     };
-  }, [rtWs, rtUser, sb, reload]);
+  }, [rtWs, rtUser, sb, reload, setD]);
 
   // While a research run is going, check on it every 20 seconds. GET /api/research also marks runs that died with their
   // server process as failed, so an interrupted run never looks stuck, and progress shows even if realtime drops.
@@ -330,12 +377,19 @@ export default function Studio({ initialPath, initialProject }) {
     A.markSeen({ id: openId });
   }, [openId]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const history = useActivityHistory(sb, s?.nav === 'logs' && ctx?.role === 'super_admin' ? ctx.workspace_id : null,
+    s?.logQ || '', s?.logCat || 'all', D?.refreshedAt);
+
   if (mfa) return <MfaGate state={mfa} setState={setMfa} sb={sb} onDone={() => { setMfa(null); reload(); }} />;
   if (error === 'no-access') return <Gate title="No workspace access yet" body="Your account is signed in but is not an active member of a workspace. Ask a Super Admin to invite this email, then sign in again." action={() => A.signOut('local')} actionLabel="Sign out" />;
   if (error && (!ctx || !D || !s || !me)) return <><Gate title="Could not load the board" body={error} action={() => { setError(''); reload(); }} actionLabel="Try again" /><UploadStatus /></>;
   if (!ctx || !D || !s || !me) return <Loading />;
 
-  const V = computeVals({ s, set, D, A, me, now: new Date() });
+  if (D.loadedSection !== section) return error
+    ? <Gate title="Could not load this section" body={error} action={reload} actionLabel="Try again" />
+    : <Loading />;
+
+  const V = computeVals({ s, set, D: s.nav === 'logs' ? { ...D, history } : D, A, me, now: new Date() });
   hotkey.current = V.ids && V.ids.hotkey;
   // Dev Notes dock (press N, or Dev notes in the sidebar) for every team role. Super Admins share the whole backlog;
   // managers, editors and designers see and manage only their own open notes (RLS: 20261112000100_dev_notes_team).
@@ -357,7 +411,7 @@ export default function Studio({ initialPath, initialProject }) {
             : s.connReturn && s.nav !== 'auto' ? <ConnectorsReturn D={D} app={s.connReturn} set={set} /> : null;
   // Settings shows a Getting started card for roles that have a guide.
   V.guide = welcomeKind(ctx.role) ? { open: () => setGuide(true) } : null;
-  return <MemberWelcome key={ctx.workspace_id + ctx.user_id} sb={sb} ctx={ctx} D={D} set={set} reload={reload} openMyQueue={V.openMyQueue} rootStyle={V.rootStyle} manual={guide} onManualClose={() => setGuide(false)}><StudioView V={V} />{error && <div role="status" style={{ position: 'fixed', top: 12, left: '50%', transform: 'translateX(-50%)', zIndex: 10000, maxWidth: 'calc(100vw - 24px)', padding: '12px 16px', borderRadius: 12, background: '#fff4d6', color: '#493600', boxShadow: '0 2px 12px #0002', fontSize: 14 }}>Could not refresh. Showing the last loaded board. <button type="button" onClick={reload}>Try again</button></div>}<UploadStatus /></MemberWelcome>;
+  return <MemberWelcome key={ctx.workspace_id + ctx.user_id} sb={sb} ctx={ctx} D={D} set={set} reload={reload} openMyQueue={V.openMyQueue} rootStyle={V.rootStyle} manual={guide} onManualClose={() => setGuide(false)}><StudioView V={V} />{error && <div role="alert" style={{ position: 'fixed', top: 12, left: '50%', transform: 'translateX(-50%)', zIndex: 10000, maxWidth: 'calc(100vw - 24px)', padding: '12px 16px', borderRadius: 12, background: '#fff4d6', color: '#493600', boxShadow: '0 2px 12px #0002', fontSize: 14 }}>Could not refresh. Last successful refresh <time dateTime={D.refreshedAt}>{new Date(D.refreshedAt).toLocaleString()}</time>. <button type="button" onClick={reload}>Try again</button></div>}<UploadStatus /></MemberWelcome>;
 }
 
 function Shell({ children }) {

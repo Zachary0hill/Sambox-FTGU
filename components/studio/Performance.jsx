@@ -1,6 +1,7 @@
 'use client';
 // Performance page body: filters, totals against the previous period, reach over time, sources, channels and top
 // posts. Everything it shows comes from perfVals() in lib/studio/vals-perf.js.
+import { useEffect, useState } from 'react';
 import { css } from '@/lib/studio/css';
 import SocialIcon from './SocialIcon';
 
@@ -13,11 +14,11 @@ const num = 'font-variant-numeric: tabular-nums; text-align: right; white-space:
 // row turns into a card: name and action on top, the four numbers labeled underneath.
 const grid = 'display: grid; grid-template-columns: minmax(200px, 1fr) repeat(4, minmax(72px, 96px)) minmax(76px, auto); align-items: center; column-gap: 12px;';
 const th = 'font-size: 12px; font-weight: 600; color: var(--muted-2); padding: 0 0 8px;';
-const CH_COLS = ['Posts', 'Reach', 'Engagements', 'Eng. rate'];
-const TOP_COLS = ['Published', 'Reach', 'Engagements', 'Eng. rate'];
+const CH_COLS = (metric) => ['Posts', metric, 'Engagements', 'Eng. rate'];
+const TOP_COLS = (metric) => ['Published', metric, 'Engagements', 'Eng. rate'];
 // Shorter labels for the phone cards, where four numbers share one line.
-const CH_SHORT = ['Posts', 'Reach', 'Eng.', 'Eng. rate'];
-const TOP_SHORT = ['Published', 'Reach', 'Eng.', 'Eng. rate'];
+const CH_SHORT = (metric) => ['Posts', metric, 'Eng.', 'Eng. rate'];
+const TOP_SHORT = (metric) => ['Published', metric, 'Eng.', 'Eng. rate'];
 const smallBtn = 'min-height: 36px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: transparent; color: var(--ink-3); font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap;';
 
 function Select({ id, text, value, options, onChange, style }) {
@@ -45,9 +46,9 @@ export default function Performance({ p, ui }) {
   if (!p.hasAny) {
     return (
       <section aria-labelledby="pf-empty" style={css(card + ' align-items: flex-start;')}>
-        <h2 id="pf-empty" style={css(h2)}>No performance data yet</h2>
+        <h2 id="pf-empty" style={css(h2)}>{p.vidiqWorkspace ? 'No published posts synced yet' : 'No performance data yet'}</h2>
         <p style={css(sub + ' max-width: 560px; font-size: var(--text-body-sm);')}>{p.emptyText}</p>
-        <button type="button" onClick={p.openInteg} style={css(ui.btnGhost)}>Open Integrations</button>
+        {p.openInteg && <button type="button" onClick={p.openInteg} style={css(ui.btnGhost)}>Open Integrations</button>}
         <Sources p={p} />
       </section>
     );
@@ -59,6 +60,7 @@ export default function Performance({ p, ui }) {
       <div style={css('display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px')}>
         <Select id="pf-src" text="Source" value={p.src} options={p.srcOpts} onChange={p.onSrc} style={p.selStyle} />
         <Select id="pf-ch" text="Channel" value={p.ch} options={p.chOpts} onChange={p.onCh} style={p.selStyle} />
+        <Select id="pf-metric" text="Audience metric" value={p.metric} options={p.metricOptions} onChange={p.onMetric} style={p.selStyle} />
         <Select id="pf-range" text="Date range" value={p.range} options={p.rangeOpts} onChange={p.onRange} style={p.selStyle} />
         <p style={css('margin: 0 0 12px; font-size: 13px; color: var(--muted); flex: 1 1 220px')}>{p.periodText}</p>
       </div>
@@ -92,7 +94,7 @@ export default function Performance({ p, ui }) {
       <section aria-labelledby="pf-chart" style={css(card)}>
         <div style={css('display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px')}>
           <div style={css('display: flex; flex-direction: column; gap: 4px')}>
-            <h2 id="pf-chart" style={css(h2)}>Reach over time</h2>
+            <h2 id="pf-chart" style={css(h2)}>{p.metricLabel} over time</h2>
             <p style={css(sub)}>{c.caption}</p>
           </div>
           <ul aria-label="Sources" style={css('display: flex; flex-wrap: wrap; gap: 14px; margin: 0; padding: 0; list-style: none')}>
@@ -100,7 +102,7 @@ export default function Performance({ p, ui }) {
           </ul>
         </div>
         {c.empty ? (
-          <p style={css('margin: 0; padding: 48px 0; text-align: center; font-size: 14px; color: var(--muted)')}>No reach reported for this period yet.</p>
+          <p style={css('margin: 0; padding: 48px 0; text-align: center; font-size: 14px; color: var(--muted)')}>No {p.metric} reported for this period yet.</p>
         ) : (
           <div style={css('display: flex; gap: 8px')}>
             <span aria-hidden="true" style={css('flex: none; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums')}>{c.yMax}</span>
@@ -129,7 +131,7 @@ export default function Performance({ p, ui }) {
         {p.noChannels ? <p style={css(sub)}>No channel published in this period.</p> : (
           <div className="fb-scrollx" tabIndex={0} role="region" aria-label="Channels table" style={css('overflow-x: auto')}>
             <div role="table" aria-label="Channels" className="fb-ptable" style={css('min-width: 640px')}>
-              <Head first="Channel" cols={CH_COLS} last="Filter" />
+              <Head first="Channel" cols={CH_COLS(p.metricLabel)} last="Filter" />
               {p.channels.map((r) => (
                 <div key={r.name + r.sub} role="row" className="fb-prow" style={css(grid + ' min-height: 56px; border-bottom: 1px solid var(--line);' + (r.on ? ' background: var(--chip);' : ''))}>
                   <span role="cell" className="fb-pname" style={css('display: flex; align-items: center; gap: 10px; min-width: 0')}>
@@ -139,7 +141,7 @@ export default function Performance({ p, ui }) {
                       <span style={css('display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted)')}><SocialIcon id={r.logo} size={12} />{r.sub}</span>
                     </span>
                   </span>
-                  {r.stats.map((v, i) => <span key={i} role="cell" className="fb-pnum" data-label={CH_SHORT[i]} style={css(num + ' font-size: 14px;')}>{v}</span>)}
+                  {r.stats.map((v, i) => <span key={i} role="cell" className="fb-pnum" data-label={CH_SHORT(p.metricLabel)[i]} style={css(num + ' font-size: 14px;')}>{v}</span>)}
                   <span role="cell" className="fb-pact" style={css('display: flex; justify-content: flex-end')}>
                     <button type="button" aria-pressed={r.pressed} aria-label={r.aria} onClick={r.pick} style={css(smallBtn)}>{r.on ? 'Clear' : 'Filter'}</button>
                   </span>
@@ -165,7 +167,7 @@ export default function Performance({ p, ui }) {
         {p.noTop ? <p style={css(sub)}>{p.topEmpty}</p> : (
           <div className="fb-scrollx" tabIndex={0} role="region" aria-label="Top content table" style={css('overflow-x: auto')}>
             <div role="table" aria-label="Top content" className="fb-ptable" style={css('min-width: 640px')}>
-              <Head first="Post" cols={TOP_COLS} last="Link" />
+              <Head first="Post" cols={TOP_COLS(p.metricLabel)} last="Link" />
               {p.top.map((r) => (
                 <div key={r.key} role="row" className="fb-prow fb-ptop" style={css(grid + ' min-height: 60px; border-bottom: 1px solid var(--line);')}>
                   <span role="cell" className="fb-pname" style={css('display: flex; align-items: center; gap: 12px; min-width: 0')}>
@@ -180,8 +182,8 @@ export default function Performance({ p, ui }) {
                       <span style={css('display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 12px; color: var(--muted)')}><SocialIcon id={r.logo} size={12} /><span style={css('min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap')}>{r.meta}</span></span>
                     </span>
                   </span>
-                  <span role="cell" className="fb-pnum" data-label={TOP_SHORT[0]} style={css(num + ' font-size: 13px; color: var(--ink-3);')}>{r.date}</span>
-                  {r.stats.map((v, i) => <span key={i} role="cell" className="fb-pnum" data-label={TOP_SHORT[i + 1]} style={css(num + ' font-size: 14px;')}>{v}</span>)}
+                  <span role="cell" className="fb-pnum" data-label={TOP_SHORT(p.metricLabel)[0]} style={css(num + ' font-size: 13px; color: var(--ink-3);')}>{r.date}</span>
+                  {r.stats.map((v, i) => <span key={i} role="cell" className="fb-pnum" data-label={TOP_SHORT(p.metricLabel)[i + 1]} style={css(num + ' font-size: 14px;')}>{v}</span>)}
                   <span role="cell" className="fb-pact" style={css('display: flex; justify-content: flex-end')}>
                     {r.hasUrl ? <a href={r.url} target="_blank" rel="noopener noreferrer" tabIndex={-1} aria-hidden="true" style={css(smallBtn + ' display: inline-flex; align-items: center; text-decoration: none;')}>Open</a> : null}
                   </span>
@@ -197,11 +199,47 @@ export default function Performance({ p, ui }) {
 }
 
 // Every content integration in the registry, connected or not, with what it brought in this period.
+function VidiqChannels() {
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const res = await fetch('/api/integrations/vidiq/channels', { cache: 'no-store', signal: controller.signal });
+        const data = await res.json();
+        if (!res.ok || !Array.isArray(data.channels)) throw new Error(data.error || 'Could not read channel totals.');
+        if (!controller.signal.aborted) setResult({ channels: data.channels, connected: data.connected });
+      } catch (error) {
+        if (!controller.signal.aborted) setResult({ error: error.message });
+      }
+    }
+    load();
+    return () => controller.abort();
+  }, [attempt]);
+
+  if (result?.connected === false) return null;
+  return <section aria-label="vidIQ YouTube channel totals" style={css('display: grid; gap: 8px; width: 100%')}>
+    <div style={css('display: flex; align-items: center; flex-wrap: wrap; gap: 10px')}>
+      <h3 style={css('margin: 0; font-size: 15px')}>YouTube channel totals · vidIQ</h3>
+      <button type="button" disabled={!result} style={css(smallBtn)} onClick={() => { setResult(null); setAttempt(n => n + 1); }}>{result?.error ? 'Retry' : 'Refresh totals'}</button>
+    </div>
+    {!result ? <p role="status" style={css(sub)}>Loading channel totals…</p> : result.error
+      ? <p role="alert" style={css(sub)}>{result.error}</p> : !result.channels.length
+      ? <p style={css(sub)}>This vidIQ account has no linked YouTube channels. Check the connected account in Workspace Settings.</p>
+      : result.channels.map(channel => <div key={channel.id} style={css('display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: baseline; font-size: 14px')}>
+        <strong>{channel.name}</strong>
+        {[['Subscribers', channel.subscribers], ['Lifetime views', channel.views], ['Public videos', channel.videos]].map(([name, value]) =>
+          <span key={name}>{name} <b>{value == null ? '—' : value.toLocaleString()}</b></span>)}
+      </div>)}
+  </section>;
+}
+
 function Sources({ p, card: asCard }) {
   const body = (
     <div className="fb-scrollx" tabIndex={0} role="region" aria-label="Sources table" style={css('overflow-x: auto; align-self: stretch; min-width: 0')}>
       <div role="table" aria-label="Sources" className="fb-ptable" style={css('min-width: 640px')}>
-        <Head first="Source" cols={CH_COLS} last="Action" />
+        <Head first="Source" cols={CH_COLS(p.metricLabel)} last="Action" />
         {p.sources.map((r) => (
           <div key={r.name} role="row" className="fb-prow" style={css(grid + ' min-height: 64px; padding: 8px 0; border-bottom: 1px solid var(--line);')}>
             <span role="cell" className="fb-pname" style={css('display: flex; align-items: flex-start; gap: 10px; min-width: 0')}>
@@ -215,7 +253,7 @@ function Sources({ p, card: asCard }) {
                 <span style={css('font-size: 12px; line-height: 1.4; color: ' + (r.hasErr ? 'var(--red-ink)' : 'var(--muted)'))}>{r.sub}</span>
               </span>
             </span>
-            {r.stats.map((v, i) => <span key={i} role="cell" className="fb-pnum" data-label={CH_SHORT[i]} style={css(num + ' font-size: 14px;' + (r.on ? '' : ' color: var(--muted);'))}>{v}</span>)}
+            {r.stats.map((v, i) => <span key={i} role="cell" className="fb-pnum" data-label={CH_SHORT(p.metricLabel)[i]} style={css(num + ' font-size: 14px;' + (r.on ? '' : ' color: var(--muted);'))}>{v}</span>)}
             <span role="cell" className="fb-pact" style={css('display: flex; justify-content: flex-end')}>
               {r.action ? <button type="button" aria-label={r.actAria} onClick={r.act} disabled={r.actDisabled} style={css(smallBtn + (r.actDisabled ? ' opacity: 0.5; cursor: default;' : ''))}>{r.action}</button> : null}
             </span>
@@ -224,7 +262,8 @@ function Sources({ p, card: asCard }) {
       </div>
     </div>
   );
-  if (!asCard) return body;
+  const channelTotals = p.vidiqWorkspace ? <VidiqChannels key={p.vidiqWorkspace} /> : null;
+  if (!asCard) return <>{body}{channelTotals}</>;
   return (
     <section aria-labelledby="pf-src-h" style={css(card)}>
       <div style={css('display: flex; flex-direction: column; gap: 4px')}>
@@ -232,6 +271,7 @@ function Sources({ p, card: asCard }) {
         <p style={css(sub)}>Content integrations from Workspace Settings. Numbers cover this period.</p>
       </div>
       {body}
+      {channelTotals}
     </section>
   );
 }

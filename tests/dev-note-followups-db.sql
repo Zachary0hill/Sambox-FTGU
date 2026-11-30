@@ -18,8 +18,12 @@ language plpgsql as $$ begin if not coalesce(value, false) then raise exception 
 -- ---------- Approved status ----------
 select pg_temp.ok((select array_agg(label order by sort) from public.project_statuses where workspace_id = :'ws')
   = array['Scripting','Filming','Editing','Sponsor Review','Approved','Scheduled','Live'], 'Approved sits after Sponsor Review and before Scheduled');
-select pg_temp.ok((select stage = 'post_production' and not is_system from public.project_statuses where workspace_id = :'ws' and label = 'Approved'),
-  'Approved is an ordinary Post Production status');
+select pg_temp.ok((select stage = 'publishing' and not is_system from public.project_statuses where workspace_id = :'ws' and label = 'Approved'),
+  'Approving moves a project into Publishing before scheduling');
+insert into public.workspaces(name,slug) values ('New board','new-board-approval-test') returning id as fresh_ws \gset
+select app.seed_workspace(:'fresh_ws');
+select pg_temp.ok((select array_agg(label order by sort) from public.project_statuses where workspace_id=:'fresh_ws' and stage='publishing')
+  = array['Approved','Scheduled','Live'], 'new boards include the same approval handoff');
 
 -- ---------- Duplicate projects ----------
 select to_char(statement_timestamp() at time zone coalesce((select timezone from public.workspace_settings where workspace_id = :'ws'), 'America/Chicago'), 'YYMM') as m \gset
@@ -36,6 +40,9 @@ insert into public.projects(id, workspace_id, job_code, title, channel_id, conte
 insert into public.project_edits(project_id, editor_id, edit_status) values (:'src', :'editor', 'approved');
 insert into public.sponsorships(project_id, account_id, approval_status, deliverables) values (:'src', :'sponsor', 'approved', 'One reel');
 insert into public.project_field_values(project_id, field_id, value) values (:'src', :'field', '"Open on the press"');
+insert into public.custom_fields(workspace_id,label,type) values (:'ws','Research files','files') returning id as files_field \gset
+insert into public.project_field_values(project_id,field_id,value) values (:'src', :'files_field',
+  '[{"asset_id":"original","path":"original/cut.mov","name":"Cut"},{"url":"https://example.test/brief","name":"Brief"}]');
 insert into public.project_checklist(project_id, label, sort, done_at) values (:'src', 'Film', 10, now()), (:'src', 'Cut', 20, null);
 insert into public.comments(project_id, author_id, body, internal) values (:'src', :'admin', 'old thread', true);
 
@@ -45,6 +52,8 @@ select set_config('request.jwt.claim.sub', :'admin', true);
 select (public.duplicate_projects(array[:'src']::uuid[]))[1] as copy \gset
 reset role;
 
+select pg_temp.ok((select value from public.project_field_values where project_id=:'copy' and field_id=:'files_field')
+  = '[{"url":"https://example.test/brief","name":"Brief"}]'::jsonb, 'a copy keeps references and leaves uploaded files with their owner');
 select pg_temp.ok((select title = 'Pizza Print (copy)' and job_code = 'PODH-S' || :'m' || '-08' and channel_id = :'channel' and brief = 'The brief'
   and idea_package = '{"script":"Line one"}'::jsonb and created_by = :'admin' from public.projects where id = :'copy'),
   'the copy keeps the concept and takes the next number');

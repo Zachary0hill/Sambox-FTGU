@@ -49,7 +49,7 @@ const { PROVIDERS } = require('../lib/integrations/registry.ts');
 const { MODULES } = require('../lib/integrations/providers/index.ts');
 const route = require('../app/api/integrations/[provider]/route.ts');
 const channel = 'UC' + 'a'.repeat(22);
-const fieldsFor = (def) => Object.fromEntries(def.fields.filter((f) => !f.optional).map((f) => [f.key, ({
+const fieldsFor = (def) => Object.fromEntries(def.fields.filter((f) => !f.optional || (def.id === 'frame' && f.key === 'accessToken')).map((f) => [f.key, ({
   model: 'test-chat-model', boardId: '123456', projectId: 'project-1', botToken: 'xoxb-test-bot-token',
   apiKey: def.id === 'virlo' ? 'virlo_tkn_offline-test' : 'test-credential-apiKey',
   channelIds: channel, webhookUrl: 'https://n8n.example.test/webhook/check',
@@ -71,6 +71,7 @@ beforeEach(() => {
     if (u.hostname === 'api.frame.io') return Response.json({ data: [{ id: 'frame-account' }] });
     if (u.hostname === 'api.anthropic.com') return Response.json({ id: 'test-chat-model' });
     if (u.hostname === 'api.openai.com') return Response.json({ id: 'test-chat-model' });
+    if (u.hostname === 'api.x.ai' && u.pathname === '/v1/language-models/test-chat-model') return Response.json({ id: 'test-chat-model' });
     if (u.hostname === 'generativelanguage.googleapis.com') return Response.json({ supportedGenerationMethods: ['generateContent'] });
     if (u.hostname === 'api.monday.com') return Response.json({ data: { boards: [{ id: '123456', name: 'QA',
       columns: [{ id: 'status', title: 'Status', type: 'status', settings: { labels: [{ id: 1, label: 'Done' }] } }] }] } });
@@ -100,12 +101,11 @@ beforeEach(() => {
   };
 });
 
-test('all 16 visible connectors have a module, credential fields and matching sync support', () => {
-  assert.equal(PROVIDERS.length, 16);
-  assert.equal(new Set(PROVIDERS.map((p) => p.id)).size, 16);
+test('each visible connector has a module, credential fields and matching sync support', () => {
+  assert.deepEqual(PROVIDERS.map(p => p.id).sort(), Object.keys(MODULES).sort());
   for (const def of PROVIDERS) {
     assert.equal(typeof MODULES[def.id]?.verify, 'function', def.id);
-    assert.ok(def.fields.some((f) => f.secret && !f.optional), def.id);
+    assert.ok(def.fields.some((f) => f.secret && fieldsFor(def)[f.key]), def.id);
     assert.equal(!!def.canSync, !!MODULES[def.id].sync, def.id);
   }
 });
@@ -230,4 +230,33 @@ test('Firecrawl accepts only its documented missing-usage 404, rejects generic 4
   }
   failure = () => Response.json({ success: false, error: 'Could not find credit usage information' }, { status: 404 });
   assert.equal((await save('firecrawl', fields)).status, 200);
+});
+
+test('channel totals are available to Performance viewers and reject other roles before accessing the provider', async () => {
+  const { GET } = require('../app/api/integrations/vidiq/channels/route.ts');
+  unavailable = true;
+  for (role of [null, 'editor', 'designer', 'client', 'sponsor']) assert.equal((await GET()).status, 403);
+  unavailable = false;
+  for (role of ['super_admin', 'manager']) {
+    const res = await GET();
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('cache-control'), 'private, no-store');
+    assert.deepEqual(await res.json(), { connected: false, channels: [] });
+  }
+});
+
+test('saving Frame.io settings keeps Adobe’s rotated refresh token on connect and on a later settings edit', async () => {
+  let version = 1;
+  failure = (url, init) => {
+    if (String(url).includes('ims/token')) {
+      assert.equal(init.body.get('refresh_token'), 'refresh-' + version);
+      version++;
+      return Response.json({ access_token: 'access-' + version, refresh_token: 'refresh-' + version, expires_in: 60 });
+    }
+    return Response.json({ data: [{ id: '11111111-1111-4111-8111-111111111111' }] });
+  };
+  assert.equal((await save('frame', { clientId: 'rotate-client', clientSecret: 'rotate-secret', refreshToken: 'refresh-1' })).status, 200);
+  assert.equal(connected.secret.refreshToken, 'refresh-2');
+  assert.equal((await save('frame', { statusField: 'Status' })).status, 200);
+  assert.equal(connected.secret.refreshToken, 'refresh-3');
 });

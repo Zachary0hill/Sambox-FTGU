@@ -21,11 +21,11 @@ declare
   out_ids uuid[] := '{}';
   pid uuid;
 begin
-  if (select auth.uid()) is null then raise exception 'Sign in first' using errcode = '42501'; end if;
+  if not app.mfa_satisfied() then raise exception 'Complete sign in first' using errcode = '42501'; end if;
   if p_ids is null or cardinality(p_ids) = 0 or cardinality(p_ids) > 50 then raise exception 'Choose 1–50 projects'; end if;
   foreach pid in array p_ids loop
     select * into src from public.projects where id = pid;
-    if not found or not app.has_project_access(pid) or not app.has_perm(src.workspace_id, 'projects', 'create') then
+    if not found or not app.has_project_access(pid) or not app.can_manage(src.workspace_id, 'projects', 'create') then
       raise exception 'Some projects are unavailable or you cannot create projects' using errcode = '42501';
     end if;
     select * into ct from public.content_types where id = src.content_type_id;
@@ -43,7 +43,13 @@ begin
     insert into public.sponsorships (project_id, account_id, deliverables)
       select new_id, account_id, deliverables from public.sponsorships where project_id = src.id;
     insert into public.project_field_values (project_id, field_id, value)
-      select new_id, field_id, value from public.project_field_values where project_id = src.id
+      select new_id, v.field_id, case when f.type <> 'files' then v.value else
+        (select coalesce(jsonb_agg(jsonb_build_object('url', item->>'url', 'name', item->>'name') order by ord), '[]')
+         from jsonb_array_elements(case when jsonb_typeof(v.value)='array' then v.value else '[]' end)
+           with ordinality as entry(item,ord)
+         where item->>'url' ~* '^https?://' and not (item ?| array['asset_id','path'])) end
+      from public.project_field_values v join public.custom_fields f on f.id = v.field_id
+      where v.project_id = src.id and f.workspace_id = src.workspace_id
       on conflict (project_id, field_id) do update set value = excluded.value;
     insert into public.project_checklist (project_id, label, sort)
       select new_id, label, sort from public.project_checklist where project_id = src.id;

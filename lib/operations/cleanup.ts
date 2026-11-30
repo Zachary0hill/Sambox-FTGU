@@ -3,6 +3,8 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 // Only the database deletion triggers can enqueue objects. Workers cannot accept browser-supplied paths.
 export async function cleanupDeletedFiles(workspaceId: string | null) {
   const admin = supabaseAdmin();
+  const expired = await admin.rpc('queue_expired_brand_uploads', { p_workspace: workspaceId });
+  if (expired.error) throw new Error(expired.error.message);
   let query = admin.from('storage_cleanup').select('*').is('completed_at', null).lt('attempts', 10).order('created_at').limit(50);
   if (workspaceId) query = query.eq('workspace_id', workspaceId);
   const { data, error } = await query;

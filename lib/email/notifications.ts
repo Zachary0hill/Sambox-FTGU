@@ -8,7 +8,7 @@ import { postSlackAlert } from '@/lib/integrations/providers/slack';
 type OutboxRow = {
   id: string; workspace_id: string; user_id: string; event: string; kind: NotificationKind; project_id: string | null;
   actor_id: string | null; data: { due?: string; person?: string; account?: string; note?: string; version?: number };
-  attempts: number; created_at: string;
+  attempts: number; created_at: string; claimed_at: string;
 };
 type MyN = { email?: boolean; digest?: boolean; slack?: boolean; quiet?: boolean };
 type Profile = { id: string; full_name: string; email: string; timezone: string | null; prefs: { myN?: MyN } | null };
@@ -82,8 +82,8 @@ export async function sendQueuedEmails(opts: { workspaceId: string | null; baseU
   const defaults = new Map((settings.data || []).map((s) => [s.workspace_id, (s.notify_defaults || {}) as Record<string, boolean>]));
   const projectOf = new Map((projects.data || []).map((p) => [p.id, p]));
 
-  const finish = async (id: string, status: 'sent' | 'skipped' | 'failed' | 'queued', error: string | null) => {
-    const result = await admin.from('email_outbox').update({ status, error, sent_at: status === 'sent' ? new Date().toISOString() : null }).eq('id', id);
+  const finish = async (row: OutboxRow, status: 'sent' | 'skipped' | 'failed' | 'queued', error: string | null, receipt?: string) => {
+    const result = await admin.from('email_outbox').update({ status, error, ...(receipt ? { provider_receipt: receipt } : {}), sent_at: status === 'sent' ? new Date().toISOString() : null }).match({ id: row.id, status: 'sending', claimed_at: row.claimed_at });
     if (result.error) throw new Error(result.error.message);
   };
 
@@ -107,7 +107,7 @@ export async function sendQueuedEmails(opts: { workspaceId: string | null; baseU
       : (defaults.get(r.workspace_id) || {})[r.event + ':email'] === false ? 'Turned off for the workspace'
       : !p || p.archived_at ? 'Project archived or deleted'
       : '';
-    if (skip) { await finish(r.id, 'skipped', skip); out.skipped++; continue; }
+    if (skip) { await finish(r, 'skipped', skip); out.skipped++; continue; }
     // Quiet hours: back to the queue without using up a try.
     if (quietNow(to)) { deferredRecipients.add(r.user_id); await admin.from('email_outbox').update({ status: 'queued', attempts: Math.max(0, r.attempts - 1) }).eq('id', r.id); out.held++; continue; }
 
@@ -121,10 +121,18 @@ export async function sendQueuedEmails(opts: { workspaceId: string | null; baseU
     });
     if (!first) await wait(GAP_MS);
     first = false;
-    const res = await sendEmail({ to: to!.email, subject: tpl.subject, html: tpl.html, text: tpl.text });
-    if (res.sent) { await finish(r.id, 'sent', null); out.sent++; continue; }
+    const prepared = await admin.rpc('notification_delivery_request', {
+      p_id: r.id, p_message: { to: to!.email, subject: tpl.subject, html: tpl.html, text: tpl.text },
+    });
+    if (prepared.error) throw new Error(prepared.error.message);
+    if (!prepared.data) {
+      await finish(r, 'failed', 'Delivery changed or the provider retry window expired. Review its receipt.');
+      out.failed++; continue;
+    }
+    const res = await sendEmail({ ...prepared.data, idempotencyKey: 'notification/' + r.id });
+    if (res.sent) { await finish(r, 'sent', null, res.id); out.sent++; continue; }
     console.error('Notification email failed for', to!.email, '-', res.error);
-    await finish(r.id, r.attempts >= MAX_ATTEMPTS ? 'failed' : 'queued', res.error);
+    await finish(r, r.attempts >= MAX_ATTEMPTS ? 'failed' : 'queued', res.error);
     if (r.attempts < MAX_ATTEMPTS) deferredRecipients.add(r.user_id);
     out.failed++;
   }

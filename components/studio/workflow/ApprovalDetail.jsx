@@ -10,11 +10,15 @@ import { approvalsOf, span } from '@/lib/workflow/approvals';
 import { Svg, ICON, MiniSeg, btn, useModal } from './ui';
 
 export default function ApprovalDetail({ D, A, id, set }) {
+  const queue = approvalsOf(D);
+  const at = queue.findIndex(x => x.id === id);
+  const a = queue[at] || null;
+  return <ApprovalReview key={[id, a?.stepId, a?.waitingSince].join('/')} {...{ A, set, queue, at, a }} />;
+}
+
+function ApprovalReview({ A, set, queue, at, a }) {
   const root = useRef(null);
   useModal(root, 'button[data-back]');
-  const queue = approvalsOf(D);
-  const at = queue.findIndex((x) => x.id === id);
-  const a = at >= 0 ? queue[at] : null;
   const [view, setView] = useState('preview');
   const [body, setBody] = useState(null); // the edited message; null until Edit changes it
   const [busy, setBusy] = useState('');
@@ -27,7 +31,7 @@ export default function ApprovalDetail({ D, A, id, set }) {
     if (busy || !a) return;
     setBusy(decision);
     const next = queue[at + 1] || queue[at - 1] || null;
-    const ok = await A.decideApproval(a.id, decision, decision === 'approve' && body != null ? body : undefined);
+    const ok = await A.decideApproval(a, decision, decision === 'approve' && body != null ? body : undefined);
     setBusy('');
     if (!ok) return;
     setSaid(decision === 'approve' ? 'Approved. ' + a.workflow + ' continues.' : 'Rejected. The run stopped.');
@@ -81,7 +85,7 @@ export default function ApprovalDetail({ D, A, id, set }) {
         <div style={css('display: flex; flex-direction: column; gap: 10px; min-width: 0;')}>
           <div style={css('display: flex; align-items: center; gap: 10px; flex-wrap: wrap;')}>
             <span style={css('background: ' + T.warnBg + '; color: ' + T.warnInk + '; border-radius: 999px; padding: 4px 11px; font-size: 13px; font-weight: 600;')}>Waiting on you</span>
-            <span style={css('font-size: 14px; color: ' + T.sub + ';')}>{a.workflow} · waiting {span(now - new Date(a.waitingSince))}{a.expiresAt ? ' · auto-rejects in ' + span(left) : ''}</span>
+            <span style={css('font-size: 14px; color: ' + T.sub + ';')}>{a.workflow} · waiting {span(now - new Date(a.waitingSince))}{a.expiresAt ? (left <= 0 ? ' · Expired' : ' · auto-rejects in ' + span(left)) : ''}</span>
           </div>
           <h1 style={css('margin: 0; font-family: ' + FONT.display + '; font-weight: 900; font-size: 34px; line-height: 1.1; letter-spacing: -.02em; overflow-wrap: anywhere;')}>{a.title}</h1>
         </div>
@@ -125,8 +129,8 @@ export default function ApprovalDetail({ D, A, id, set }) {
 
       <div style={css('position: sticky; bottom: 24px; display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 16px; background: ' + T.surface + '; border: 1px solid ' + T.border + '; box-shadow: 0 12px 32px rgba(0,0,0,.1); flex-wrap: wrap;')}>
         <span style={css('font-size: 14px; color: ' + T.sub + '; margin-left: 6px; margin-right: auto;')}>Nothing sends until you approve.</span>
-        <button type="button" className="wf-h" disabled={!!busy} onClick={() => decide('reject')} style={css('height: 46px; padding: 0 18px; border-radius: 12px; background: ' + T.surface + '; border: 1px solid ' + T.errorLine + '; color: ' + T.error + '; font-weight: 600; font-size: 15px;')}>{busy === 'reject' ? 'Rejecting…' : 'Reject'}</button>
-        <button type="button" className="wf-k" disabled={!!busy} onClick={() => decide('approve')} style={css('height: 46px; padding: 0 20px; border-radius: 12px; background: ' + T.accent + '; color: ' + T.accentInk + '; border: 0; font-weight: 600; font-size: 15px;')}>{busy === 'approve' ? 'Approving…' : a.draft ? 'Approve and send' : 'Approve'}</button>
+        <button type="button" className="wf-h" disabled={!!busy || (!!a.expiresAt && left <= 0)} onClick={() => decide('reject')} style={css('height: 46px; padding: 0 18px; border-radius: 12px; background: ' + T.surface + '; border: 1px solid ' + T.errorLine + '; color: ' + T.error + '; font-weight: 600; font-size: 15px;')}>{busy === 'reject' ? 'Rejecting…' : 'Reject'}</button>
+        <button type="button" className="wf-k" disabled={!!busy || (!!a.expiresAt && left <= 0)} onClick={() => decide('approve')} style={css('height: 46px; padding: 0 20px; border-radius: 12px; background: ' + T.accent + '; color: ' + T.accentInk + '; border: 0; font-weight: 600; font-size: 15px;')}>{busy === 'approve' ? 'Approving…' : a.draft ? 'Approve and send' : 'Approve'}</button>
       </div>
     </>
   );
