@@ -4,6 +4,43 @@ const assert = require('node:assert/strict');
 const { loader, fixture } = require('./planning-workflow.test.cjs');
 const compute = loader()('lib/studio/vals.js').computeVals;
 
+test('project selection follows create permission and duplicating selects only the copies', async () => {
+  const f = fixture('manager');
+  const source = { id: 'source', job: 'QA-1', title: 'Source project', status: 'Scripting', statusId: 'status', g: 'prod', iso: {}, cf: {} };
+  f.D.rows = [source];
+  f.set = patch => Object.assign(f.s, typeof patch === 'function' ? patch(f.s) : patch);
+  f.A = { ...f.A, duplicateProjects: async rows => {
+    assert.deepEqual(rows.map(row => row.id), ['source']);
+    return ['copy'];
+  } };
+  const selector = () => compute(f).groups.flatMap(group => group.rows)[0].cells.find(cell => cell.isTitle).pick;
+  selector().toggle();
+  const manager = compute(f).bulk;
+  assert.equal(manager.countText, '1 selected');
+  assert.equal(manager.archive, null);
+  assert.equal(manager.askDelete, null);
+  assert.equal(manager.del, null);
+  await manager.duplicate();
+  assert.deepEqual(f.s.picked, { copy: true });
+
+  const pending = manager.duplicate();
+  selector().toggle();
+  await pending;
+  assert.deepEqual(f.s.picked, { source: true });
+
+  f.s.bulkConfirm = true;
+  assert.equal(compute(f).bulk.confirm, false);
+  f.me.perms.delete('projects:create');
+  assert.equal(selector(), null);
+  assert.equal(compute(f).bulk, null);
+  f.me.dbRole = 'super_admin';
+  f.s.role = 'admin';
+  const admin = compute(f).bulk;
+  assert.equal(admin.confirm, true);
+  assert.equal(typeof admin.archive, 'function');
+  assert.equal(typeof admin.del, 'function');
+});
+
 function reporting() {
   const f = fixture('manager');
   f.D.reportingConnections = [{ provider: 'buffer', status: 'connected', last_synced_at: f.now.toISOString() }];

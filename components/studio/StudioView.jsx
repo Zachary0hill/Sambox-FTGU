@@ -5361,9 +5361,9 @@ function BulkBar({ b }) {
           <span style={css("font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap")}>{b.countText}</span>
           {b.canSelectAll ? <button type="button" onClick={b.selectAll} style={css(BAR_BTN + " background: transparent; color: var(--inv-ink); text-decoration: underline; text-underline-offset: 3px;")}>{b.selectAllText}</button> : null}
           <span aria-hidden="true" style={css("width: 1px; height: 20px; background: var(--inv-faint)")}></span>
-          {b.canDuplicate ? <button type="button" onClick={b.duplicate} disabled={b.duplicateOff} title="Copy the brief, script, client, type and custom columns into new projects. Status, dates and assignments start fresh." style={css(BAR_BTN + " background: var(--inv-faint); color: var(--inv);" + (b.duplicateOff ? " opacity: 0.55; cursor: default;" : ""))}>{b.duplicateText}</button> : null}
-          <button type="button" onClick={b.archive} style={css(BAR_BTN + " background: var(--inv-faint); color: var(--inv);")}>{b.archiveText}</button>
-          <button type="button" onClick={b.askDelete} style={css(BAR_BTN + " background: #D93025; color: #FFFFFF;")}>Delete</button>
+          <button type="button" onClick={b.duplicate} disabled={b.duplicateOff} title="Copy the brief, script, client, type and custom columns into new projects. Status, dates and assignments start fresh." style={css(BAR_BTN + " background: var(--inv-faint); color: var(--inv);" + (b.duplicateOff ? " opacity: 0.55; cursor: default;" : ""))}>{b.duplicateText}</button>
+          {b.archive ? <button type="button" onClick={b.archive} style={css(BAR_BTN + " background: var(--inv-faint); color: var(--inv);")}>{b.archiveText}</button> : null}
+          {b.askDelete ? <button type="button" onClick={b.askDelete} style={css(BAR_BTN + " background: #D93025; color: #FFFFFF;")}>Delete</button> : null}
           <button type="button" aria-label="Clear selection" onClick={b.clear} style={css(BAR_BTN + " width: 36px; padding: 0; background: transparent; color: var(--inv-ink); font-size: 18px; line-height: 1;")}>×</button>
         </>
       )}
