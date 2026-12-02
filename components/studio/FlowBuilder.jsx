@@ -12,7 +12,7 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { css } from '@/lib/studio/css';
-import { ACTIONS, actionById, triggerById, triggerText, projectTriggers, actionsFor, scopeOf, hasNoProject } from '@/lib/automations/catalog';
+import { ACTIONS, actionById, triggerById, triggerText, eventTriggers, actionsFor, scopeOf, hasNoProject } from '@/lib/automations/catalog';
 import { KINDS, TAG_TYPES, FIELDS, OPS, TOKENS, emptyGraph, graphOf, issuesOf, newId, walk, stepCount, plural, cannotRunYet } from '@/lib/automations/graph';
 import { T, KIND, R, H, SHADOW, FONT, WF_CSS } from '@/lib/workflow/theme';
 import { AGENT_SHORT, STATUS, STEP_COPY, NODE_COPY, TRIGGER_COPY, VAR_LABEL } from '@/lib/workflow/copy';
@@ -680,7 +680,7 @@ export default function FlowBuilder({ D, A, row, onClose, onOpenDraft, goConnect
 
   // ---------- Step library (left panel) ----------
   const lib = [];
-  if (runs) projectTriggers().forEach((tr) => lib.push({ id: 't:' + tr.key, kind: 'trigger', title: (TRIGGER_COPY[tr.key] || [tr.label])[0], desc: (TRIGGER_COPY[tr.key] || ['', ''])[1], app: 'Board', trigger: tr }));
+  if (runs) eventTriggers().forEach((tr) => lib.push({ id: 't:' + tr.key, kind: 'trigger', title: (TRIGGER_COPY[tr.key] || [tr.label])[0], desc: (TRIGGER_COPY[tr.key] || ['', ''])[1], app: tr.scope === 'idea' ? 'Ideas' : 'Board', trigger: tr }));
   if (scope === 'project' && !hasNoProject(g.trigger.key)) lib.push({ id: 'data:get_project', kind: 'data', title: NODE_COPY.data.title, desc: NODE_COPY.data.desc, app: 'Board', spec: { type: 'data', key: 'get_project', title: NODE_COPY.data.title } });
   availableActions.forEach((a) => {
     const c = STEP_COPY[a.key] || { kind: 'action', title: a.label, desc: '' };

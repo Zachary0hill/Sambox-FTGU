@@ -7,6 +7,7 @@ import { recordUsage } from './usage';
 import { TRIGGERS, ACTIONS, triggerById } from '@/lib/automations/catalog';
 import { compile, FIELDS, TOKENS, issuesOf, stepCount } from '@/lib/automations/graph';
 import { buildGraph, planSchema, type Choices } from '@/lib/automations/builder-plan';
+import { parseRule } from '@/lib/automations/schedule';
 import { BUILDER_MODELS } from '@/lib/automations/builder-models';
 
 const instructions = `You are the SantosStudios Automations Agent. Design an editable workflow draft using the supplied catalog and workspace choices.
@@ -72,7 +73,16 @@ export async function designWorkflow(member: Member, brief: string, signal?: Abo
           output:Output.json(), maxOutputTokens:4800, maxRetries:0, abortSignal:signal});
         await recordUsage({workspaceId:ws,userId:ctx.user_id,provider,model,feature:'assistant',usage:result.totalUsage});
         const parsed = planSchema.safeParse(result.output);
-        if (parsed.success) { plan = parsed.data; break; }
+        if (parsed.success) {
+          const trigger = parsed.data.trigger;
+          if (attempt === 0 && trigger.key === 'schedule' && !parseRule(trigger.value)
+              && (trigger.value || /\b\d{1,2}(?::\d{2}\b|\s*(?:am|pm)\b)/i.test(request))) {
+            feedback = '\nReturn the complete plan again. Encode the requested delivery time as daily@HH:MM, weekdays@HH:MM, or weekly:1,5@HH:MM in 24-hour time. Use the workspace timezone unless the request specifies another.';
+            continue;
+          }
+          plan = parsed.data;
+          break;
+        }
         const fields = parsed.error.issues.map(issue=>issue.path.join('.') + ': ' + issue.message).join('; ');
         console.warn('workflow plan format', model, parsed.error.issues.map(issue=>issue.path.join('.') + ' ' + issue.code));
         feedback = '\nReturn the complete corrected plan. Fix these validation errors: ' + fields.slice(0,2000);

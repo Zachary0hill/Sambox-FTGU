@@ -68,7 +68,8 @@ export const actionsFor = (triggerKey: string) => {
   const list = ACTIONS.filter((a) => (hasNoProject(triggerKey) ? a.scope === 'any' : fits(a, scope)) && (a.key !== 'slack_production_digest' || triggerKey === 'schedule'));
   return scope === 'idea' ? list.filter((a) => a.scope === 'idea').concat(list.filter((a) => a.scope !== 'idea')) : list;
 };
-export const projectTriggers = () => TRIGGERS.filter((t) => t.scope !== 'idea' && !t.mode);
+export const eventTriggers = () => TRIGGERS.filter((t) => !t.mode);
+export const projectTriggers = () => eventTriggers().filter((t) => t.scope !== 'idea');
 // Schedule and webhook runs have no project.
 export const hasNoProject = (triggerKey: string) => !!triggerById(triggerKey)?.mode;
 export const ideaTriggers = () => TRIGGERS.filter((t) => t.scope === 'idea');

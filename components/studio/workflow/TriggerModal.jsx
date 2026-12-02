@@ -1,13 +1,13 @@
 'use client';
 // Trigger setup (handoff Santos-Trigger): what starts the workflow. Three kinds:
-//   Event     something changes on the board (the catalog's project triggers), narrowed by "Only when" rules
+//   Event     something changes on the board (project and idea triggers), narrowed by "Only when" rules
 //   Schedule  a rule in plain words (lib/automations/schedule.ts); the stored rule never shows
 //   Webhook   this workflow's own address (app/api/webhooks/automations/[token]), with an optional secret key
 // The panel on the right reads the trigger back as a sentence and lists real matches: the workflow's last runs, or
 // the projects that fit it right now when it has not run yet.
 import { useState } from 'react';
 import { css } from '@/lib/studio/css';
-import { projectTriggers, triggerById, triggerText } from '@/lib/automations/catalog';
+import { eventTriggers, triggerById, triggerText } from '@/lib/automations/catalog';
 import { matchFilters, webhookToken } from '@/lib/automations/graph';
 import { parseRule, ruleString, scheduleText, nextSlots, timeText, DAY_NAMES, DEFAULT_RULE } from '@/lib/automations/schedule';
 import { T, FONT } from '@/lib/workflow/theme';
@@ -90,7 +90,7 @@ export default function TriggerModal({ g, name, D, rowId, live, optionsFor, crit
         : (t.key === 'publish_soon' ? 'When the publishing date is ' + lower(valueLabel || 'coming up') : 'When ' + lower((TRIGGER_COPY[t.key] || [def.label])[0]) + (valueLabel ? ' and new ' + (def.valueLabel || 'value').toLowerCase() + ' is ' + valueLabel : '')) + t.filters.filter((c) => critText(c)).map((c) => ' and ' + lower(critText(c))).join('');
   const runs = (D.automationRuns || []).filter((r) => r.automation_id === rowId && !r.is_test).slice(0, 3);
   const projects = (D.rows || []).filter((r) => !r.archived);
-  const fits = mode === 'event' && def ? projects.filter((r) => rowFitsTrigger(r, t.key, t.value) && matchFilters(t.filters, rowValues(r))) : [];
+  const fits = mode === 'event' && def && def.scope !== 'idea' ? projects.filter((r) => rowFitsTrigger(r, t.key, t.value) && matchFilters(t.filters, rowValues(r))) : [];
   const upcoming = mode === 'schedule' && !before ? nextSlots(t.value, t.tz || wsTz) : [];
   const line = (key, text) => <li key={key} style={css('display: flex; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid ' + T.line + '; font-size: 15px;')}><span aria-hidden="true" style={css('width: 6px; height: 6px; flex: none; border-radius: 999px; background: ' + T.warn + ';')} /><span style={css('min-width: 0; overflow-wrap: anywhere;')}>{text}</span></li>;
   const h3 = 'font-size: 15px; font-weight: 700;';
@@ -114,7 +114,7 @@ export default function TriggerModal({ g, name, D, rowId, live, optionsFor, crit
               <div style={css('display: flex; flex-direction: column; gap: 10px;')}>
                 <div style={css(h3)}>When this happens</div>
                 <div style={css('display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 8px;')}>
-                  {projectTriggers().map((tr) => {
+                  {eventTriggers().map((tr) => {
                     const on = t.key === tr.key;
                     return (
                       <button key={tr.key} type="button" aria-pressed={on} className="wf-li" onClick={() => pickEvent(tr)} style={css('text-align: left; display: flex; gap: 12px; align-items: center; padding: 12px; min-height: 62px; border-radius: 14px; background: ' + (on ? T.varBg : T.surface) + '; border: 1.5px solid ' + (on ? T.ring : T.line) + '; color: ' + T.ink + ';')}>
@@ -138,7 +138,7 @@ export default function TriggerModal({ g, name, D, rowId, live, optionsFor, crit
                     </div>
                   ) : null}
                   {t.filters.map((c, i) => <RuleRow key={i} rule={c} optionsFor={optionsFor} removeLabel="Remove filter" onChange={(n) => setFilter(i, n)} onRemove={() => set({ filters: t.filters.filter((_, j) => j !== i) })} />)}
-                  <AddRule label="Add a filter" onClick={() => set({ filters: t.filters.concat([newRule(optionsFor)]) })} />
+                  {def.scope !== 'idea' ? <AddRule label="Add a filter" onClick={() => set({ filters: t.filters.concat([newRule(optionsFor)]) })} /> : null}
                 </div>
               ) : null}
             </>
@@ -173,7 +173,10 @@ export default function TriggerModal({ g, name, D, rowId, live, optionsFor, crit
                     <div style={css('display: flex; gap: 10px; flex-wrap: wrap; align-items: center;')}>
                       <Stepper big width={96} h={48} text={timeText(rule.hour, rule.minute).replace(/ [AP]M$/, '')} lessLabel="Earlier hour" moreLabel="Later hour"
                         onLess={() => setRule({ hour: to24(h12 === 1 ? 12 : h12 - 1, pm) })} onMore={() => setRule({ hour: to24(h12 === 12 ? 1 : h12 + 1, pm) })} />
-                      <MiniSeg label="Minutes" h={38} value={String(rule.minute)} onChange={(x) => setRule({ minute: Number(x) })} options={[['0', ':00'], ['15', ':15'], ['30', ':30'], ['45', ':45']]} />
+                      <select aria-label="Minutes" value={rule.minute} onChange={(e) => setRule({ minute: Number(e.target.value) })}
+                        style={css('width: auto; min-width: 74px; height: 38px; border-radius: 10px; padding: 0 8px;')}>
+                        {Array.from({ length: 60 }, (_, minute) => <option key={minute} value={minute}>{':' + String(minute).padStart(2, '0')}</option>)}
+                      </select>
                       <MiniSeg label="AM or PM" h={38} value={pm ? 'pm' : 'am'} onChange={(x) => setRule({ hour: to24(h12, x === 'pm') })} options={[['am', 'AM'], ['pm', 'PM']]} />
                     </div>
                     <label>Timezone
@@ -231,7 +234,7 @@ export default function TriggerModal({ g, name, D, rowId, live, optionsFor, crit
           ) : mode === 'event' && def ? (
             <>
               <div style={css(sub + ' margin-top: 8px;')}>{fits.length ? 'Would match now' : 'No matches yet'}</div>
-              {fits.length ? <ul style={css('margin: 0; padding: 0; list-style: none;')}>{fits.slice(0, 3).map((r) => line(r.id, r.title + (r.status ? ', ' + r.status : '')))}</ul> : <p style={css('margin: 0; font-size: 14px; line-height: 1.5; color: ' + T.muted + ';')}>No project fits this trigger right now. Matches show here once the workflow has run.</p>}
+              {fits.length ? <ul style={css('margin: 0; padding: 0; list-style: none;')}>{fits.slice(0, 3).map((r) => line(r.id, r.title + (r.status ? ', ' + r.status : '')))}</ul> : <p style={css('margin: 0; font-size: 14px; line-height: 1.5; color: ' + T.muted + ';')}>{def.scope === 'idea' ? 'Ideas that trigger this workflow will appear here after it runs.' : 'No project fits this trigger right now. Matches show here once the workflow has run.'}</p>}
               {fits.length > 3 ? <p style={css('margin: 0; font-size: 13px; color: ' + T.muted + ';')}>And {fits.length - 3} more.</p> : null}
             </>
           ) : mode === 'webhook' ? <p style={css('margin: 0; font-size: 14px; line-height: 1.5; color: ' + T.muted + ';')}>Requests show here once the workflow is live and has run.</p> : null}
