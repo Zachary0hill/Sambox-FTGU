@@ -17,6 +17,9 @@ import { runState, runMs, tookText } from '@/lib/workflow/runs';
 import { approvalsOf, span } from '@/lib/workflow/approvals';
 
 const CHEV = 'm9 18 6-6-6-6';
+import { BUILDER_MODELS } from '@/lib/automations/builder-models';
+import RunnerHealth from './RunnerHealth';
+
 const Svg = ({ d, size = 12, sw = 2.2, color = 'currentColor' }) => (
   <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" style={{ flex: 'none' }}><path d={d} /></svg>
 );
@@ -280,7 +283,7 @@ export default function WorkflowHub({ D, A, s, set }) {
           {tabs.map(([k, n]) => {
             const on = tab === k, hot = k === 'approvals' && n > 0;
             return (
-              <button key={k} type="button" role="tab" id={'wf-tab-' + k} aria-selected={on} aria-controls="wf-panel" tabIndex={on ? 0 : -1} onClick={() => pickTab(k)}
+              <button key={k} type="button" role="tab" id={'wf-tab-' + k} aria-selected={on} aria-controls={k === 'settings' ? 'wf-settings-panel' : 'wf-panel'} tabIndex={on ? 0 : -1} onClick={() => pickTab(k)}
                 style={css('height: 46px; padding: 0 10px; margin-bottom: -1px; background: transparent; border: 0; border-bottom: 2px solid ' + (on ? T.ink : 'transparent') + '; color: ' + (on ? T.ink : T.sub) + '; font-weight: ' + (on ? 600 : 500) + '; font-size: 15px; display: flex; flex: none; align-items: center; gap: 8px; white-space: nowrap;')}>
                 {HUB.tabs[k]}
                 {n === null ? null : <span style={css('background: ' + (hot ? T.accent : T.count) + '; color: ' + (hot ? T.accentInk : T.countInk) + '; border-radius: 999px; padding: 2px 8px; font-size: 12px; font-weight: 600;')}>{n}</span>}
@@ -297,6 +300,20 @@ export default function WorkflowHub({ D, A, s, set }) {
         ) : null}
       </div></div>
 
+      {tab === 'workflows' && <div style={{display:'flex',alignItems:'center',gap:12,flexWrap:'wrap'}}>
+        <button type="button" className="wf-h" style={css(btn('ghost'))} onClick={()=>set({flowOpen:'agent'})}>Build with Automations Agent</button>
+        <span style={{fontSize:14,color:T.sub}}>Or describe a workflow to Studio Assistant on Daily.</span>
+      </div>}
+      {tab === 'settings' && <section id="wf-settings-panel" role="tabpanel" aria-labelledby="wf-tab-settings" style={{display:'grid',gap:14,maxWidth:680}}>
+        <RunnerHealth />
+        <label style={{display:'grid',gap:6}}>Automations Agent model
+          <select style={css(btn('ghost'))} value={autoSet.builderModel || ''} onChange={e=>A.updateSettings({automation:{...autoSet,builderModel:e.target.value}},'updated the Automations Agent model')}>
+            <option value="">Automatic · Prefer Claude Opus 5.5</option>
+            {BUILDER_MODELS.map(m=><option key={m.model} value={m.model} disabled={!connected[m.provider]}>{m.label}{connected[m.provider] ? '' : ' · Connect first'}</option>)}
+          </select>
+        </label>
+        <small>When the preferred model is unavailable, the agent tries the other available models, including Gemini Flash-Lite.</small>
+      </section>}
       <div id="wf-panel" role="tabpanel" aria-labelledby={'wf-tab-' + tab} style={css('display: flex; flex-direction: column; gap: 20px; min-width: 0;' + (tab === 'settings' ? ' display: none;' : ''))}>
         {tab === 'workflows' ? (
           <>

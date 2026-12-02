@@ -1995,7 +1995,7 @@ export default function StudioView({ V }) {
                                             </ul>
                                           ) : null}
                                           <div style={css("display: flex; align-items: center; gap: 12px; flex-wrap: wrap")}>
-                                            <button type="button" onClick={pc.act} disabled={pc.disabled} aria-disabled={pc.disabled ? 'true' : 'false'} style={css(pc.btnStyle)}>{pc.btnLabel}</button>
+                                            {pc.href ? <a href={pc.href} style={css(pc.btnStyle)}>{pc.btnLabel}</a> : <button type="button" onClick={pc.act} disabled={pc.disabled} aria-disabled={pc.disabled ? 'true' : 'false'} style={css(pc.btnStyle)}>{pc.btnLabel}</button>}
                                             <span style={css("font-size: 12px; color: var(--muted-2)")}>{pc.note}</span>
                                           </div>
                                         </section>

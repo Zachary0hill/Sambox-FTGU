@@ -12,10 +12,10 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { css } from '@/lib/studio/css';
-import { ACTIONS, actionById, triggerById, triggerText, projectTriggers, fits, scopeOf } from '@/lib/automations/catalog';
+import { ACTIONS, actionById, triggerById, triggerText, projectTriggers, actionsFor, scopeOf, hasNoProject } from '@/lib/automations/catalog';
 import { KINDS, TAG_TYPES, FIELDS, OPS, TOKENS, emptyGraph, graphOf, issuesOf, newId, walk, stepCount, plural, cannotRunYet } from '@/lib/automations/graph';
 import { T, KIND, R, H, SHADOW, FONT, WF_CSS } from '@/lib/workflow/theme';
-import { AGENT, AGENT_SHORT, STATUS, STEP_COPY, NODE_COPY, TRIGGER_COPY, VAR_LABEL } from '@/lib/workflow/copy';
+import { AGENT_SHORT, STATUS, STEP_COPY, NODE_COPY, TRIGGER_COPY, VAR_LABEL } from '@/lib/workflow/copy';
 import { stepOf, fieldOf } from '@/lib/workflow/graph';
 import { Svg, ICON, KindTile, Seg, btn, inputStyle, labelStyle, srOnly, useModal, Dialog } from './workflow/ui';
 import RichField, { RICH_CSS } from './workflow/RichField';
@@ -270,38 +270,63 @@ function WorkflowPrompt({ value, onChange, optional }) {
   </label>;
 }
 
-export function CreateFlowDialog({ D, A, onCreated, onClose }) {
+function AgentError({ message, onBasic }) {
+  if (!message) return null;
+  return <div role="alert" style={{display:'grid',gap:8}}>
+    <span>{message}</span>
+    <div style={{display:'flex',flexWrap:'wrap',gap:12}}>
+      <a href="/admin/automations/connectors" target="_blank" rel="noreferrer">Manage connections</a>
+      <button type="button" style={css(btn('ghost'))} onClick={onBasic}>Use basic draft builder</button>
+    </div>
+  </div>;
+}
+
+async function askWorkflowAgent(request) {
+  const res = await fetch('/api/automations/design', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({request})});
+  const result = await res.json();
+  if (!res.ok) throw new Error(result.error || 'Could not build this draft.');
+  return result;
+}
+
+export function CreateFlowDialog({ D, A, onCreated, onClose, agent = false }) {
   const [name, setName] = useState('');
   const [kind, setKind] = useState('automation');
   const [prompt, setPrompt] = useState('');
   const [tags, setTags] = useState([]);
+  const [error, setError] = useState('');
+  const fromBrief = kind === 'automation' && !!prompt.trim();
+  const canCreate = agent ? fromBrief : !!name.trim() || fromBrief;
   const [busy, setBusy] = useState(false);
   const sources = useMemo(() => tagSources(D).list, [D]);
   const layer = useRef(null);
-  useModal(layer, '#cf-name');
-  const create = async (e) => {
+  useModal(layer, agent ? 'textarea' : '#cf-name');
+  const create = async (e, local = false) => {
     e.preventDefault();
-    if (!name.trim() || busy) return;
-    setBusy(true);
-    const graph = kind === 'automation' && prompt.trim() ? draftWorkflow(prompt, D) : emptyGraph(kind);
-    graph.tags = tags;
-    const row = await A.saveFlow(null, graph, { name: name.trim() });
-    setBusy(false);
-    if (row) onCreated(row);
+    if (!canCreate || busy) return;
+    setBusy(true); setError('');
+    try {
+      const result = fromBrief && !local ? await askWorkflowAgent(prompt) : null;
+      const graph = result?.graph || (fromBrief ? draftWorkflow(prompt, D) : emptyGraph(kind));
+      graph.tags = tags;
+      const row = await A.saveFlow(null, graph, { name:name.trim() || result?.name || prompt.trim().slice(0,80) });
+      if (row) onCreated(row);
+    } catch (err) {
+      setError(err.message || 'Could not prepare the workflow.');
+    } finally { setBusy(false); }
   };
   return (
-    <div ref={layer} style={css('position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; background: rgba(0,0,0,0.45);')} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
+    <div ref={layer} style={css('position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; background: rgba(0,0,0,0.45);')} onKeyDown={(e) => { if (e.key === 'Escape' && !busy) onClose(); }}>
       <form role="dialog" aria-modal="true" aria-labelledby="cf-title" onSubmit={create}
         style={css('width: 560px; max-width: 100%; max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; padding: 28px 32px; background: var(--surface); border-radius: 20px; box-shadow: 0 24px 80px rgba(0,0,0,0.25); display: flex; flex-direction: column; gap: 20px; color: var(--ink); font-family: var(--font-main);')}>
         <div style={css('display: flex; align-items: center; gap: 12px;')}>
-          <h2 id="cf-title" style={css('flex: 1; margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em;')}>Create flow</h2>
-          <button type="button" aria-label="Close" onClick={onClose} style={css(S.icon)}><Ico d={IC.close} size={18} /></button>
+          <h2 id="cf-title" style={css('flex: 1; margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em;')}>{agent ? 'Build with Automations Agent' : 'Create flow'}</h2>
+          <button type="button" aria-label="Close" disabled={busy} onClick={onClose} style={css(S.icon)}><Ico d={IC.close} size={18} /></button>
         </div>
         <div style={css('display: flex; flex-direction: column; gap: 6px;')}>
-          <label htmlFor="cf-name" style={css(S.label)}>Name</label>
+          <label htmlFor="cf-name" style={css(S.label)}>{fromBrief || agent ? 'Name (optional)' : 'Name'}</label>
           <input id="cf-name" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Filming kickoff, Sponsor review process" style={css(S.input + ' min-height: 44px;')} />
         </div>
-        <fieldset style={css('margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 6px;')}>
+        <fieldset hidden={agent} style={css('margin: 0; padding: 0; border: 0; display: ' + (agent ? 'none' : 'flex') + '; flex-direction: column; gap: 6px;')}>
           <legend style={css(S.label + ' margin-bottom: 6px;')}>Type</legend>
           <div style={css('display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px;')}>
             {KINDS.map((k) => (
@@ -315,11 +340,12 @@ export function CreateFlowDialog({ D, A, onCreated, onClose }) {
             ))}
           </div>
         </fieldset>
-        {kind === 'automation' ? <WorkflowPrompt optional value={prompt} onChange={setPrompt} /> : null}
+        {kind === 'automation' ? <WorkflowPrompt optional={!agent} value={prompt} onChange={setPrompt} /> : null}
+        <AgentError message={error} onBasic={e=>create(e,true)} />
         <TagSelect id="cf-tags" value={tags} onChange={setTags} sources={sources} />
         <div style={css('display: flex; justify-content: flex-end; gap: 10px; padding-top: 4px;')}>
-          <button type="button" onClick={onClose} style={css(S.btn + S.ghost + ' min-height: 44px;')}>Cancel</button>
-          <button type="submit" disabled={!name.trim() || busy} style={css(S.btn + S.primary + ' min-height: 44px;' + (!name.trim() || busy ? ' opacity: 0.45; cursor: default;' : ''))}>{busy ? 'Creating…' : 'Create flow'}</button>
+          <button type="button" disabled={busy} onClick={onClose} style={css(S.btn + S.ghost + ' min-height: 44px;')}>Cancel</button>
+          <button type="submit" disabled={!canCreate || busy} style={css(S.btn + S.primary + ' min-height: 44px;' + (!canCreate || busy ? ' opacity: 0.45; cursor: default;' : ''))}>{busy ? 'Building…' : fromBrief ? 'Build draft' : 'Create flow'}</button>
         </div>
       </form>
     </div>
@@ -350,7 +376,7 @@ export default function FlowBuilder({ D, A, row, onClose, onOpenDraft, goConnect
   const dirty = ver !== savedVer;
   const [sel, pickSel] = useState(() => (graphOf(row).kind === 'automation' && !graphOf(row).trigger.key ? 'trigger' : ''));
   const [finder, setFinder] = useState(null); // the + that opened the step finder: { pathId, index, afterTitle, afterKind }
-  const [left, setLeft] = useState('steps'); // left panel tab: steps | overview
+  const [left, setLeft] = useState(row.flow?.builderModel ? 'setup' : 'steps'); // left panel tab: steps | overview
   const [lq, setLq] = useState('');
   const [zoom, setZoom] = useState(1);
   const [busy, setBusy] = useState('');
@@ -361,6 +387,7 @@ export default function FlowBuilder({ D, A, row, onClose, onOpenDraft, goConnect
   const [compareOpen,setCompareOpen] = useState(false);
   const [sampleProjectId, setSampleProjectId] = useState('');
   const [prompt, setPrompt] = useState(null);
+  const [agentError, setAgentError] = useState('');
   const [ack, setAck] = useState(false); // Review: "I have checked what this sends" for steps that send outside
   const [focusField, setFocusField] = useState('');
   const [peek, setPeek] = useState(false);
@@ -390,6 +417,7 @@ export default function FlowBuilder({ D, A, row, onClose, onOpenDraft, goConnect
   const live = runs && row.enabled && !row.is_draft;
   const status = !runs ? '' : row.is_draft ? 'draft' : row.enabled ? 'live' : 'off';
   const scope = scopeOf(g.trigger.key);
+  const availableActions = g.trigger.key ? actionsFor(g.trigger.key) : ACTIONS;
 
   const say = (text) => { setToast(text); clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(''), 4000); };
   useEffect(() => () => clearTimeout(toastTimer.current), []);
@@ -398,23 +426,23 @@ export default function FlowBuilder({ D, A, row, onClose, onOpenDraft, goConnect
   const touch = () => { setVer((v) => v + 1); setAutoFail(false); };
   const edit = (fn) => { setG((prev) => { const next = clone(prev); fn(next); if (next.lastTest) next.lastTest = null; return next; }); setTest(null); touch(); };
   const blankDraft = row.is_draft && !g.trigger.key && !g.steps.length && !g.description;
-  const generateDraft = async () => {
+  const generateDraft = async (local = false) => {
     if (!prompt?.trim() || busy || dirty) return;
-    const generated = draftWorkflow(prompt, D);
-    setBusy('assistant');
+    setBusy('assistant'); setAgentError('');
     try {
+      const generated = local ? draftWorkflow(prompt, D) : (await askWorkflowAgent(prompt)).graph;
       if (blankDraft) {
         const next = { ...g, ...generated, tags: g.tags, settings: g.settings, lastTest: null };
         const saved = await A.saveFlow(row, next, { name, category, status: 'draft' });
         if (!saved) return;
-        setG(next); setTest(null); setSel(next.steps[0]?.id || 'trigger');
+        setG(next); setTest(null); setLeft('setup'); setSel(next.steps[0]?.id || 'trigger');
       } else {
         const saved = await A.saveFlow(null, generated, { name: name + ' · Assistant draft', status: 'draft', revisionSource:live ? row.id : row.revision_source_id });
         if (!saved) return;
         onOpenDraft(saved);
       }
       setPrompt(null);
-    } finally { setBusy(''); }
+    } catch (err) { setAgentError(err.message || 'Could not prepare the workflow.'); } finally { setBusy(''); }
   };
   const editNode = (id, patch) => edit((x) => { const at = locate(x, id); if (at && at.node) Object.assign(at.node, patch); });
   const add = (pathId, index, spec) => {
@@ -518,7 +546,7 @@ export default function FlowBuilder({ D, A, row, onClose, onOpenDraft, goConnect
       const fix = c.fix || (bad ? bad.detail : '');
       if (fix) { failed = true; stop = i + 1; return { id: c.id, n: c.n, title: c.title, out: fix, final: 'fail' }; }
       const said = got.map((x) => x.detail).join(' ');
-      return { id: c.id, n: c.n, title: c.title, final: 'ok', out: said || (c.id === 'trigger' ? (out.project ? 'On ' + out.project.job + ' · ' + out.project.title : out.idea ? 'On ' + out.idea.title : 'No project to test on yet') : 'Ready') };
+      return { id: c.id, n: c.n, title: c.title, final: 'ok', out: said || (c.id === 'trigger' ? (out.project ? 'On ' + out.project.job + ' · ' + out.project.title : out.idea ? 'On ' + out.idea.title : hasNoProject(g.trigger.key) ? 'Runs without a project' : 'No project to test on yet') : 'Ready') };
     });
     if (!run && !failed) error = error || 'The test could not run.';
     else if (run && run.error && !failed) error = run.error;
@@ -653,8 +681,8 @@ export default function FlowBuilder({ D, A, row, onClose, onOpenDraft, goConnect
   // ---------- Step library (left panel) ----------
   const lib = [];
   if (runs) projectTriggers().forEach((tr) => lib.push({ id: 't:' + tr.key, kind: 'trigger', title: (TRIGGER_COPY[tr.key] || [tr.label])[0], desc: (TRIGGER_COPY[tr.key] || ['', ''])[1], app: 'Board', trigger: tr }));
-  if (scope === 'project') lib.push({ id: 'data:get_project', kind: 'data', title: NODE_COPY.data.title, desc: NODE_COPY.data.desc, app: 'Board', spec: { type: 'data', key: 'get_project', title: NODE_COPY.data.title } });
-  ACTIONS.filter((a) => fits(a, scope)).forEach((a) => {
+  if (scope === 'project' && !hasNoProject(g.trigger.key)) lib.push({ id: 'data:get_project', kind: 'data', title: NODE_COPY.data.title, desc: NODE_COPY.data.desc, app: 'Board', spec: { type: 'data', key: 'get_project', title: NODE_COPY.data.title } });
+  availableActions.forEach((a) => {
     const c = STEP_COPY[a.key] || { kind: 'action', title: a.label, desc: '' };
     lib.push({ id: a.key, kind: c.kind, title: c.title, desc: c.desc, app: a.app, spec: { type: 'action', key: a.key }, off: runs && !!a.needs && !connected[a.needs] });
   });
@@ -717,7 +745,7 @@ export default function FlowBuilder({ D, A, row, onClose, onOpenDraft, goConnect
     const setup = D.publish?.[r.id];
     return r.editStatus === 'Approved' && setup?.draft_asset_id && setup.draft_brand_id && mappedBrands.has(setup.draft_brand_id);
   }));
-  const sampleRow = draftSample || sampleProjects[0] || null;
+  const sampleRow = sampleProjects.find(r => r.id === sampleProjectId) || draftSample || sampleProjects[0] || null;
   const sample = sampleRow ? [['Project', sampleRow.title], ['Job', sampleRow.job], ['Stage', sampleRow.status], ['Channel', sampleRow.channel], ['Editor', sampleRow.editor], ['Designer', sampleRow.designer]].filter((x) => x[1]) : [];
   const text = (id, label, value, onChange, placeholder, required) => (
     <div style={css('display: flex; flex-direction: column; gap: 6px;')}>
@@ -828,7 +856,7 @@ export default function FlowBuilder({ D, A, row, onClose, onOpenDraft, goConnect
         {fixNote(n.id)}
         {n.type === 'action' ? (
           <>
-            <Pick id="fb-act" label="Action" value={n.key || ''} placeholder={n.key ? undefined : 'Choose an action'} onChange={(v) => editNode(n.id, { key: v, ...(n.title === 'Manual setup' ? { title: '', note: '' } : {}) })} options={ACTIONS.filter((a) => fits(a, scope)).map((a) => [a.key, (STEP_COPY[a.key] || {}).title || a.label])} />
+            <Pick id="fb-act" label="Action" value={n.key || ''} placeholder={n.key ? undefined : 'Choose an action'} onChange={(v) => editNode(n.id, { key: v, ...(n.title === 'Manual setup' ? { title: '', note: '' } : {}) })} options={availableActions.map((a) => [a.key, (STEP_COPY[a.key] || {}).title || a.label])} />
             {n.key === 'buffer_draft' && sampleProjects.length > 0 ? <Pick id="fb-buffer-sample" label="Preview project" value={sampleRow?.id || ''} options={sampleProjects.map(r => [r.id, r.job + ' · ' + r.title])}
               onChange={id => { setSampleProjectId(id); setTest(null); setG(prev => ({ ...prev, lastTest: null })); if (!live) touch(); }} /> : null}
             {n.key === 'slack_production_digest' ? <DigestInspector key={n.id} trigger={g.trigger} workspaceZone={D.settings?.timezone}
@@ -839,8 +867,8 @@ export default function FlowBuilder({ D, A, row, onClose, onOpenDraft, goConnect
         {n.type === 'task' ? (
           <>
             {text('fb-ttl', 'Task', n.title, (v) => editNode(n.id, { title: v }), 'Book the studio')}
-            <Pick id="fb-own" label="Owner" value={n.owner || ''} onChange={(v) => editNode(n.id, { owner: v })} placeholder={runs ? 'Every Super Admin' : 'Unassigned'}
-              options={(D.members || []).filter((m) => m.status === 'active').map((m) => [m.user_id, (m.person && (m.person.full_name || m.person.name)) || 'Member'])} />
+            <Pick id="fb-own" label="Owner" value={n.ownerRequest ? '__unresolved' : n.owner || ''} onChange={(v) => editNode(n.id, { owner: v, ownerRequest: '' })} placeholder={runs ? 'Every Super Admin' : 'Unassigned'}
+              options={[...(n.ownerRequest ? [['__unresolved', 'Choose a teammate']] : []), ...(D.members || []).filter((m) => m.status === 'active').map((m) => [m.user_id, (m.person && (m.person.full_name || m.person.name)) || 'Member'])]} />
             <RichField key={n.id} id="fb-tnote" label="Notes" value={n.note} onChange={(v) => editNode(n.id, { note: v })} onFocus={() => setFocusField('Notes')} focused={focusField === 'Notes'} insert={ins} rows={3} placeholder="Checklist, links, who to ask" />
             {runs ? help('When the flow runs, this adds a To-Do on the owner’s Daily page.') : null}
           </>
@@ -1137,7 +1165,7 @@ export default function FlowBuilder({ D, A, row, onClose, onOpenDraft, goConnect
         <span style={css('flex: 1; min-width: 0;')} />
         {runs ? <TopBtn cls="fbx-opt" icon={ICON.history} label="Run history" onClick={() => exitTo(() => goHub('runs'))} /> : null}
         <TopBtn cls="fbx-opt" icon={ICON.settings} label="Settings" onClick={() => setPanel({ name: 'settings' })} />
-        {runs ? <button type="button" className="fbx-btn fbx-opt2" aria-label={'Ask ' + AGENT_SHORT} title={'Ask ' + AGENT} disabled={!!busy} onClick={() => dirty ? say('Save your current changes before opening the assistant.') : setPrompt('')} style={css(btn('ghost') + ' background: ' + KIND.ai.bg + '; border-color: transparent; color: ' + KIND.ai.ink + ';')}><Svg d={KIND.ai.icon} size={16} /><span className="fbx-lbl">Ask {AGENT_SHORT}</span></button> : null}
+        {runs ? <button type="button" className="fbx-btn fbx-opt2" aria-label="Ask Automations Agent" title="Ask Automations Agent" disabled={!!busy} onClick={() => dirty ? say('Save your current changes before opening the assistant.') : (setAgentError(''), setPrompt(''))} style={css(btn('ghost') + ' background: ' + KIND.ai.bg + '; border-color: transparent; color: ' + KIND.ai.ink + ';')}><Svg d={KIND.ai.icon} size={16} /><span className="fbx-lbl">Ask Automations Agent</span></button> : null}
         {live ? <TopBtn cls="fbx-opt2" icon={ICON.plus} label="Create revision" onClick={createRevision} off={!!busy || dirty} /> : null}
         {runs && comparableTrigger(g.trigger.key) && sampleProjects.length>1 ? <TopBtn cls="fbx-opt2" icon={ICON.play} label="Compare samples" onClick={() => setCompareOpen(true)} off={!!busy} /> : null}
         {runs ? <TopBtn cls="" icon={ICON.play} label={busy === 'test' ? 'Testing…' : 'Test run'} onClick={() => runTest(testPlan)} off={!!busy} /> : null}
@@ -1148,14 +1176,30 @@ export default function FlowBuilder({ D, A, row, onClose, onOpenDraft, goConnect
       <div className="fbx-body" inert={!!dialog}>
         <aside className="fbx-left" aria-label="Step library" style={css('flex: none; background: ' + T.surface + '; border-radius: ' + R.card + 'px; display: flex; flex-direction: column; min-height: 0; overflow: hidden;')}>
           <Clarifications choices={clarificationChoices(g,D)} apply={(choice,option)=>edit(next=>applyClarification(next,choice,option))} />
-          <div role="tablist" aria-label="Left panel" style={css('display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin: 12px; background: ' + T.count + '; border-radius: 12px; padding: 4px;')}>
-            {[['steps', 'Steps'], ['overview', 'Overview']].map((t) => (
+          <div role="tablist" aria-label="Left panel" style={css('display: grid; grid-template-columns: repeat(' + (runs ? 3 : 2) + ', minmax(0, 1fr)); gap: 4px; margin: 12px; background: ' + T.count + '; border-radius: 12px; padding: 4px;')}>
+            {[['steps', 'Steps'], ...(runs ? [['setup','Setup']] : []), ['overview', 'Overview']].map((t) => (
               <button key={t[0]} type="button" role="tab" id={'fb-tab-' + t[0]} aria-selected={left === t[0]} aria-controls="fb-left-panel" onClick={() => setLeft(t[0])}
                 style={css('height: 38px; border-radius: 9px; background: ' + (left === t[0] ? T.surface : 'transparent') + '; color: ' + (left === t[0] ? T.ink : T.sub) + '; border: 0; font-weight: 600; font-size: 14px; box-shadow: ' + (left === t[0] ? '0 1px 2px rgba(0,0,0,.08)' : 'none') + ';')}>{t[1]}</button>
             ))}
           </div>
           <div id="fb-left-panel" role="tabpanel" aria-labelledby={'fb-tab-' + left} style={css('flex: 1; min-height: 0; display: flex; flex-direction: column;')}>
-            {left === 'overview' ? overview() : (
+            {left === 'setup' ? <section aria-label="Workflow setup" className="wf-sc" style={{padding:'4px 14px 16px',display:'grid',gap:10,overflow:'auto'}}>
+              {g.builderModel && <small>Automations Agent · {g.builderModel}</small>}
+              {warns.map((item,i) => <button key={item.id+i} type="button" style={css(btn('ghost') + ' height:auto; padding:10px; flex-direction:column; align-items:flex-start; text-align:left; white-space:normal;')} onClick={()=>{
+                if (item.id === 'trigger') setPanel({name:'trigger'});
+                else if (item.id === 'end') setFinder({pathId:null,index:g.steps.length,afterKind:'trigger',afterTitle:trig.title});
+                else {
+                  const found=locate(g,item.id);
+                  if (found?.path) setPanel({name:'condition',step:found.split.id,path:found.path.id});
+                  else if (found?.node && (item.title.startsWith('Connect ') || item.title === 'Set the Slack alerts channel') && actionById(found.node.key)?.needs) exitTo(()=>goConnect(actionById(found.node.key).needs));
+                  else setSel(item.id);
+                }
+              }}><strong>{item.title}</strong><span style={{fontWeight:400}}>{item.body}</span></button>)}
+              {!warns.length && <strong>All steps configured</strong>}
+              {comparableTrigger(g.trigger.key) && <Pick id="fb-setup-sample" label="Preview project" value={sampleRow?.id || ''} options={sampleProjects.map(r=>[r.id,r.job+' · '+r.title])} onChange={setSampleProjectId} />}
+              <button type="button" disabled={!!busy || !!warns.length} style={css(btn('ghost'))} onClick={()=>runTest(testPlan)}>{passed ? 'Preview passed · Test again' : 'Run preview'}</button>
+              {!live && <button type="button" style={css(btn('primary'))} onClick={()=>setConfirm('review')}>Review activation</button>}
+            </section> : left === 'overview' ? overview() : (
               <>
                 <div style={css('padding: 0 14px 8px;')}>
                   <label htmlFor="fb-lq" style={css(srOnly)}>Search steps</label>
@@ -1212,9 +1256,10 @@ export default function FlowBuilder({ D, A, row, onClose, onOpenDraft, goConnect
       {finder ? <StepFinder items={lib.filter((it) => !it.trigger)} groupLabel={GROUP} afterTitle={finder.afterTitle} afterKind={finder.afterKind} onAdd={(spec) => add(finder.pathId, finder.index, spec)} onClose={() => setFinder(null)} /> : null}
 
       {compareOpen ? <CompareProjects rows={sampleProjects} firstId={sampleRow?.id} onRun={compareSamples} onClose={()=>setCompareOpen(false)} /> : null}
-      {prompt !== null ? <Dialog id="wf-assistant" eyebrow={AGENT} title="Draft a workflow" state={prompt.trim() ? 'dirty' : ''}
-        saveLabel={busy === 'assistant' ? 'Creating…' : 'Create draft'} saveOff={!!busy} onSave={generateDraft} onClose={() => { if (!busy) setPrompt(null); }}>
+      {prompt !== null ? <Dialog id="wf-assistant" eyebrow="Automations Agent" title="Draft a workflow" state={prompt.trim() ? 'dirty' : ''}
+        saveLabel={busy === 'assistant' ? 'Creating…' : 'Create draft'} saveOff={!!busy} onSave={() => generateDraft()} onClose={() => { if (!busy) setPrompt(null); }}>
         <div style={css('padding: 20px 24px; display: grid; gap: 12px;')}>
+          <AgentError message={agentError} onBasic={()=>generateDraft(true)} />
           <WorkflowPrompt value={prompt} onChange={setPrompt} />
           <p style={css('margin: 0; font-size: 14px; color: ' + T.muted + ';')}>{blankDraft ? 'Review the generated steps here before testing and turning them on.' : 'The assistant opens a separate draft so you can review its steps.'}</p>
         </div>
@@ -1270,7 +1315,7 @@ export default function FlowBuilder({ D, A, row, onClose, onOpenDraft, goConnect
 
 export function FlowLayer({ D, A, open, review, back, set }) {
   const leaveTo = (more) => set({ flowOpen: '', flowReview: false, ...more });
-  if (open === 'new') return <CreateFlowDialog D={D} A={A} onCreated={(row) => set({ flowOpen: row.id })} onClose={() => set({ flowOpen: '' })} />;
+  if (open === 'new' || open === 'agent') return <CreateFlowDialog agent={open === 'agent'} D={D} A={A} onCreated={(row) => set({ flowOpen: row.id })} onClose={() => set({ flowOpen: '' })} />;
   if (!open) {
     const ret = (D.automations || []).find((a) => a.id === back);
     if (!ret) return null;

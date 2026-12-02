@@ -65,7 +65,7 @@ export const fits = (a: ActionDef, scope: 'project' | 'idea') => (a.scope || 'pr
 // Idea triggers list the idea actions first; project triggers keep the original order (Slack stays the default).
 export const actionsFor = (triggerKey: string) => {
   const scope = scopeOf(triggerKey);
-  const list = ACTIONS.filter((a) => fits(a, scope) && (a.key !== 'slack_production_digest' || triggerKey === 'schedule'));
+  const list = ACTIONS.filter((a) => (hasNoProject(triggerKey) ? a.scope === 'any' : fits(a, scope)) && (a.key !== 'slack_production_digest' || triggerKey === 'schedule'));
   return scope === 'idea' ? list.filter((a) => a.scope === 'idea').concat(list.filter((a) => a.scope !== 'idea')) : list;
 };
 export const projectTriggers = () => TRIGGERS.filter((t) => t.scope !== 'idea' && !t.mode);

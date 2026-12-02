@@ -6,7 +6,7 @@ import { getIntegration } from '@/lib/integrations/secrets';
 import { postSlackAlert } from '@/lib/integrations/providers/slack';
 import { postN8n } from '@/lib/integrations/providers/n8n';
 import { publishProjectToBuffer, PublishSetupError } from '@/lib/integrations/buffer-publish';
-import { actionById, actionsOf, scopeOf, triggerOf, triggerText } from './catalog';
+import { actionById, actionsOf, hasNoProject, scopeOf, triggerOf, triggerText } from './catalog';
 import { comparableTrigger, previewMatch } from '@/lib/workflow/review';
 import { isGraph, graphOf, fillTokens, delayText, cannotRunYet, matchPath, matchFilters, type Node, type RuleValues } from './graph';
 import { lastSlot } from './schedule';
@@ -173,11 +173,11 @@ export async function testAutomation(workspaceId: string, automationId: string, 
   const onIdea = scopeOf(t.key) === 'idea';
   let projects = admin.from('projects').select('id').eq('workspace_id', workspaceId).is('archived_at', null);
   if (projectId) projects = projects.eq('id', projectId);
-  const sample = onIdea
+  const sample = hasNoProject(t.key) ? { data:null, error:null } : onIdea
     ? await admin.from('ideas').select('id').eq('workspace_id', workspaceId).is('archived_at', null).order('updated_at', { ascending: false }).limit(1).maybeSingle()
     : await projects.order('created_at', { ascending: false }).limit(1).maybeSingle();
   if (sample.error) throw new Error('Could not load the preview sample: ' + sample.error.message);
-  if (!onIdea && (projectId || comparableTrigger(t.key)) && !sample.data) throw new Error('Choose an active preview project in this workspace.');
+  if (!onIdea && !hasNoProject(t.key) && (projectId || comparableTrigger(t.key)) && !sample.data) throw new Error('Choose an active preview project in this workspace.');
   const ins = await admin.from('automation_runs').insert({
     automation_id: automationId, workspace_id: workspaceId, project_id: !onIdea && sample.data ? sample.data.id : null,
     ...(onIdea ? { idea_id: sample.data ? sample.data.id : null } : {}), trigger_key: t.key,
@@ -567,11 +567,15 @@ async function addTask(n: Node, ctx: Ctx): Promise<string> {
   const note = fillTokens(n.note || '', ctx.tokens).trim();
   const text = (fillTokens(n.title || ctx.a.name, ctx.tokens) + (ctx.p ? ': ' + ctx.p.title + ' (' + ctx.p.job_code + ')' : '') + (note ? ' — ' + note : '')).slice(0, 500);
   let owners: string[] = [];
+  if (n.ownerRequest) throw new Permanent('Choose the task owner before running this step.');
   if (n.owner) {
     const m = await admin.from('workspace_members').select('user_id').eq('workspace_id', ctx.r.workspace_id).eq('user_id', n.owner).eq('status', 'active').maybeSingle();
-    if (m.data) owners = [n.owner];
+    if (m.error) throw new SafeRetry('Could not verify the task owner.');
+    if (!m.data) throw new Permanent('The selected task owner is no longer active. Choose another teammate.');
+    owners = [n.owner];
+  } else {
+    owners = (await admins(ctx.r.workspace_id)).map((x) => x.id);
   }
-  if (!owners.length) owners = (await admins(ctx.r.workspace_id)).map((x) => x.id);
   if (!owners.length) throw new Permanent('There is nobody to give the task to.');
   if (ctx.test) return 'Would add the task "' + text + '" for ' + owners.length + ' ' + (owners.length === 1 ? 'person' : 'people') + '.';
   const ins = await admin.from('tasks').insert(owners.map((o) => ({ workspace_id: ctx.r.workspace_id, owner_id: o, text, priority: 'med', project_id: ctx.p ? ctx.p.id : null })));
@@ -622,7 +626,9 @@ async function perform(key: string, message: string, ctx: Ctx): Promise<string> 
     const text = '*' + a.name + '*: ' + ctx.why + (p || ctx.idea ? ' on ' + ctx.subject : '') + (note ? '\n' + note : '') + '\n' + ctx.link;
     if (ctx.test) {
       const conn = await getIntegration(ctx.r.workspace_id, 'slack').catch(() => null);
-      return conn ? 'Would post to Slack: ' + text.split('\n')[0] : 'Would post to Slack, but Slack is not connected yet.';
+      if (!conn) throw new Permanent('Connect Slack in Workspace Settings.');
+      if (!String(conn.config?.alertChannel || '').trim()) throw new Permanent('Set the Slack alerts channel in Workspace Settings.');
+      return 'Would post to Slack: ' + text.split('\n')[0];
     }
     if (!(await getIntegration(ctx.r.workspace_id, 'slack'))) throw new Permanent('Slack is not connected.');
     const sent = await postSlackAlert(ctx.r.workspace_id, text);
@@ -694,10 +700,7 @@ async function perform(key: string, message: string, ctx: Ctx): Promise<string> 
       ...(ctx.onIdea ? { idea: ctx.idea ? { id: ctx.idea.id, title: ctx.idea.title, stage: ctx.idea.stage, score: ctx.tokens['idea.score'] || null, link: ctx.link } : null } : {}),
       run: ctx.r.id,
     };
-    if (!conn) {
-      if (ctx.test) return 'Would POST the run to n8n, but n8n is not connected yet.';
-      throw new Permanent('n8n is not connected.');
-    }
+    if (!conn) throw new Permanent('n8n is not connected.');
     if (ctx.test) return 'Would POST to the n8n webhook: ' + JSON.stringify(body).slice(0, 160) + '…';
     const res = await postN8n(conn.secret, conn.config, body);
     return 'n8n answered ' + res.status + (res.reply ? ': ' + res.reply.slice(0, 120) : '.');

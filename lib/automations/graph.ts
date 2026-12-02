@@ -14,7 +14,7 @@
 // Messages can carry data tokens, {{project.title}} and friends, filled in when the step runs (fillTokens).
 
 import { parseRule } from './schedule';
-import { actionById, actionsOf, triggerOf, triggerText, hasNoProject, validDigestChannel, ACTIONS } from './catalog';
+import { actionById, actionsOf, triggerOf, triggerText, hasNoProject, validDigestChannel, triggerById, scopeOf, fits, ACTIONS } from './catalog';
 
 export type Kind = 'automation' | 'process' | 'idea';
 export type TagType = 'project' | 'idea' | 'client' | 'person' | 'status' | 'channel' | 'brand' | 'connector' | 'video' | 'buffer';
@@ -26,7 +26,7 @@ export type Path = { id: string; name: string; when: Crit[]; match?: 'all' | 'an
 export type Node = {
   id: string; type: 'action' | 'task' | 'note' | 'delay' | 'split' | 'data' | 'ai' | 'approval'; tags: Tag[];
   key?: string; message?: string;                       // action
-  title?: string; note?: string; owner?: string;        // task, note (owner: a member's user id)
+  title?: string; note?: string; owner?: string; ownerRequest?: string;        // task, note (owner: a member's user id)
   amount?: number; unit?: 'minutes' | 'hours' | 'days'; // delay
   name?: string; paths?: Path[];                        // split
   timeoutHours?: number;                                // approval: hours until it rejects itself (0: never)
@@ -36,7 +36,7 @@ export type Node = {
 export type Trigger = { key: string; value: string; text: string; tags: Tag[]; filters?: Crit[]; tz?: string; secret?: string };
 // Optional extras the workflow builder keeps with the graph (lib/workflow/graph.js): description, owner, per-workflow
 // run settings, the last test result, whether Studio Assistant drafted it, and the template it started from.
-export type GraphExtras = { description?: string; owner?: string; settings?: Record<string, unknown>; lastTest?: unknown; byAgent?: boolean; template?: string };
+export type GraphExtras = { description?: string; owner?: string; settings?: Record<string, unknown>; lastTest?: unknown; byAgent?: boolean; builderModel?: string; template?: string };
 export type Graph = { v: 2; kind: Kind; tags: Tag[]; trigger: Trigger; steps: Node[] } & GraphExtras;
 
 export const KINDS: [Kind, string, string][] = [
@@ -114,7 +114,7 @@ export function graphOf(row: { flow?: unknown; trigger?: unknown; actions?: unkn
   if (row && isGraph(row.flow)) {
     const g = row.flow;
     const extras: GraphExtras = {};
-    (['description', 'owner', 'settings', 'lastTest', 'byAgent', 'template'] as const).forEach((k) => { if (g[k] !== undefined) (extras as Record<string, unknown>)[k] = g[k]; });
+    (['description', 'owner', 'settings', 'lastTest', 'byAgent', 'builderModel', 'template'] as const).forEach((k) => { if (g[k] !== undefined) (extras as Record<string, unknown>)[k] = g[k]; });
     return { v: 2, kind: g.kind || 'automation', tags: g.tags || [], trigger: Object.assign({ key: '', value: '', text: '', tags: [] }, g.trigger), steps: g.steps || [], ...extras };
   }
   // Converted steps keep their action key as id, the same key older runs list in output.done, so a run waiting to
@@ -194,11 +194,16 @@ export function issuesOf(g: Graph, connected: Record<string, boolean>) {
   const out: { id: string; level: 'warn' | 'info'; title: string; body: string }[] = [];
   const runs = g.kind === 'automation';
   const warn = runs ? 'warn' as const : 'info' as const;
+  const triggerDef = triggerById(g.trigger.key);
+  if (runs && g.trigger.key && !triggerDef) out.push({ id:'trigger', level:warn, title:'Choose a supported trigger', body:g.trigger.text || g.trigger.key });
+  if (runs && triggerDef?.values && (!g.trigger.value || (Array.isArray(triggerDef.values) && !triggerDef.values.some(([key]) => key === g.trigger.value)))) out.push({id:'trigger', level:warn, title:'Choose the trigger value', body:g.trigger.text || triggerDef.valueLabel || triggerDef.label});
   if (runs && !g.trigger.key) out.push({ id: 'trigger', level: 'warn', title: 'Pick a trigger', body: g.trigger.text ? 'Set up this trigger: ' + g.trigger.text : 'An automation needs a trigger before it can turn on.' });
   if (runs && g.trigger.key === 'schedule' && !parseRule(g.trigger.value)) out.push({ id: 'trigger', level: warn, title: 'Choose a delivery time', body: 'Set the schedule in Trigger setup.' });
   if (runs && (g.trigger.filters || []).some((c) => !critDone(c))) out.push({ id: 'trigger', level: 'warn', title: 'Finish the trigger filter', body: 'An Only when rule has no value picked.' });
   if (runs && hasNoProject(g.trigger.key) && (g.trigger.filters || []).length) out.push({ id: 'trigger', level: 'warn', title: 'Remove the trigger filters', body: 'Schedules and webhooks run without a project, so Only when rules can never match.' });
   const noProject = runs && hasNoProject(g.trigger.key);
+  const idea = scopeOf(g.trigger.key) === 'idea';
+  if (runs && idea && g.trigger.filters?.length) out.push({id:'trigger', level:warn, title:'Remove project filters', body:'Idea triggers have no project to check.'});
   let work = 0;
   walk(g.steps, (n) => {
     if (n.type === 'action' || n.type === 'task' || n.type === 'ai' || n.type === 'approval') work++;
@@ -210,16 +215,20 @@ export function issuesOf(g: Graph, connected: Record<string, boolean>) {
         if (g.trigger.key !== 'schedule') out.push({ id: 'trigger', level: warn, title: 'Schedule the production digest', body: 'Choose a schedule and its reporting cutoff.' });
         if (!validDigestChannel(n.message || '')) out.push({ id: n.id, level: warn, title: 'Choose a Slack channel', body: 'Search the Slack channels the bot has joined and choose a destination.' });
       }
+      if (runs && n.key === 'slack_admin' && connected.slack && connected.slackAlertChannel === false) out.push({id:n.id,level:warn,title:'Set the Slack alerts channel',body:'Choose the Alerts channel in the Slack integration settings.'});
       if (runs && n.key === 'buffer_draft' && connected.bufferDraftMapping === false) out.push({ id: n.id, level: warn, title: 'Map a Buffer channel', body: 'In the project’s Social post, map a Buffer channel to its brand and choose the approved Final video.' });
       if (!def) out.push({ id: n.id, level: warn, title: n.note ? 'Manual setup required' : 'Choose an action', body: n.note ? 'Choose an action for “' + n.note + '” or remove this step.' : 'This step has no action yet.' });
       else if (noProject && def.scope !== 'any') out.push({ id: n.id, level: 'warn', title: '"' + def.label + '" needs a project', body: 'A schedule or webhook starts a run with no project, so this step has nothing to act on. Use a step that does not need one, such as a Slack message or a To-Do.' });
+      else if (runs && g.trigger.key && !fits(def,scopeOf(g.trigger.key))) out.push({id:n.id, level:warn, title:'Choose an action for this trigger', body:def.label + ' cannot run on this trigger.'});
       else if (runs && def.needs && !connected[def.needs]) out.push({ id: n.id, level: 'warn', title: 'Connect ' + def.app, body: '"' + def.label + '" needs ' + def.app + ' connected in Workspace Settings > Integrations.' });
     }
+    if (runs && n.type === 'split' && (noProject || idea)) out.push({id:n.id, level:warn, title:'Branch needs project data', body:'Project rules require a project event. Change the trigger or remove the branch.'});
     if (n.type === 'split') (n.paths || []).slice(0, -1).forEach((p) => {
       if (!p.when.length) out.push({ id: p.id, level: warn, title: 'Add a rule to ' + p.name, body: p.name + ' has no rule yet, so nothing takes that path.' });
       else if (p.when.concat(...(p.or || [])).some((c) => !critDone(c))) out.push({ id: p.id, level: warn, title: 'Finish the rule for ' + p.name, body: p.name + ' has a rule with no value picked.' });
     });
     if (n.type === 'delay' && runs && !(Number(n.amount) > 0)) out.push({ id: n.id, level: 'info', title: 'Set the wait', body: 'A wait of 0 does nothing.' });
+    if (runs && n.type === 'task' && n.ownerRequest) out.push({id:n.id,level:warn,title:'Choose the task owner',body:'Select the teammate for '+ n.ownerRequest +'.'});
     if (n.type === 'task' && !n.title) out.push({ id: n.id, level: 'info', title: 'Name the task', body: 'Give this task a short title.' });
   });
   if (runs && !work) out.push({ id: 'end', level: 'warn', title: 'Add a step', body: 'Add an action or a task, or nothing happens when the trigger fires.' });

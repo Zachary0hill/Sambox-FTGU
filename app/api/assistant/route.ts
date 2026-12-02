@@ -4,6 +4,8 @@ import { getMember, isSuperAdmin, deny } from '@/lib/integrations/auth';
 import { getIntegration } from '@/lib/integrations/secrets';
 import { providerById, type ProviderId } from '@/lib/integrations/registry';
 import { workspaceModel, workspaceModels, providerDown, type WorkspaceModel } from '@/lib/ai/model';
+import { workflowHandoff } from '@/lib/ai/workflow-handoff';
+import { requestsWorkflow } from '@/lib/workflow/intent';
 import { assistantTools, urlsIn } from '@/lib/ai/tools';
 import { vidiqClient, vidiqTools } from '@/lib/integrations/providers/vidiq';
 import { virloClient, virloTools } from '@/lib/integrations/providers/virlo';
@@ -15,12 +17,12 @@ import { recordUsage } from '@/lib/ai/usage';
 // The Daily assistant. Any active member can use it; tools run on their own session, so RLS scopes every answer.
 // GET tells the client whether a model is connected, which models the picker offers and the default answer mode
 // (members cannot read the integrations table themselves).
-// POST stores the user turn, streams the reply as NDJSON lines, then stores the reply. Write tools only return
+// POST stores the user turn, streams the reply as NDJSON lines, then stores the reply. Project and idea tools return
 // proposals (streamed as `proposal` lines); the member creates them with a click on the Daily page.
 // The body may pick a connected provider and model and a mode: 'fast' keeps reasoning minimal, 'think' reasons first
 // and streams the model's reasoning summary as `think` lines for the collapsible Thinking block.
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 const MAX_TEXT = 4000;
 const HISTORY = 24;
@@ -60,7 +62,8 @@ function readable(err: unknown, name: string): string {
     if (s === 429) return name + ' is rate limiting requests or the account is out of credit. Try again in a minute.';
     if (s === 400 && /context|too long|token/i.test(err.message)) return 'This conversation is too long for the model. Start a new chat.';
     if (s >= 500) return name + ' is having trouble right now. Try again shortly.';
-    return name + ' returned an error: ' + err.message.slice(0, 300);
+    if (/credit balance|insufficient.quota|billing/i.test(err.message)) return name + ' needs credit or a billing update.';
+    return name + ' returned HTTP ' + s + '. Check its settings and try again.';
   }
   if (err instanceof Error && (err.name === 'AbortError' || err.name === 'TimeoutError')) return 'The answer took too long. Try a narrower question.';
   return 'The assistant could not finish this answer. Try again.';
@@ -108,11 +111,18 @@ export async function POST(request: Request) {
   // A picked provider that has since been disconnected falls back to the workspace default. The other connected
   // providers queue behind it: if the first one is out of credits or rejects its key before writing anything, the
   // answer is retried on the next.
-  const picked = pickProvider ? await workspaceModel(ws, pickProvider, pickModel).catch(() => null) : null;
-  const others = await workspaceModels(ws).catch(() => [] as WorkspaceModel[]);
+  const directWorkflow = !threadIn && isSuperAdmin(m) && requestsWorkflow(text);
+  const picked = !directWorkflow && pickProvider ? await workspaceModel(ws, pickProvider, pickModel).catch(() => null) : null;
+  const others = directWorkflow ? [] : await workspaceModels(ws).catch(() => [] as WorkspaceModel[]);
   const models = [picked, ...others.filter((m) => !picked || m.provider !== picked.provider)].filter((m): m is WorkspaceModel => !!m);
+  // A model can be over capacity while the same key still serves another model.
+  const geminiFallback = 'gemini-3.5-flash-lite';
+  if (models.some(m => m.provider === 'gemini') && !models.some(m => m.modelId === geminiFallback)) {
+    const fallback = await workspaceModel(ws,'gemini',geminiFallback).catch(() => null);
+    if (fallback) models.push(fallback);
+  }
   let wm = models[0];
-  if (!wm) return NextResponse.json({ error: 'No AI model is connected. A Super Admin can add one in Workspace Settings > Integrations.', code: 'no_model' }, { status: 409 });
+  if (!wm && !directWorkflow) return NextResponse.json({ error: 'No AI model is connected. A Super Admin can add one in Workspace Settings > Integrations.', code: 'no_model' }, { status: 409 });
 
   // Thread and user turn are written on the member's session (ai_threads/ai_messages RLS: own rows only).
   let threadId = threadIn;
@@ -126,8 +136,9 @@ export async function POST(request: Request) {
     if (th.error) return deny(th.error.message, 400);
     threadId = th.data.id as string;
   }
-  const um = await sb.from('ai_messages').insert({ thread_id: threadId, role: 'user', body: text });
+  const um = await sb.from('ai_messages').insert({ thread_id: threadId, role: 'user', body: text }).select('id').single();
   if (um.error) return deny(um.error.message, 400);
+  if (directWorkflow) return workflowHandoff(m,threadId!,um.data.id,text,AbortSignal.any([request.signal,AbortSignal.timeout(100000)]));
 
   const [hist, st, fc, vq, vl] = await Promise.all([
     sb.from('ai_messages').select('role, body, created_at').eq('thread_id', threadId).order('created_at', { ascending: false }).limit(HISTORY),
@@ -158,7 +169,7 @@ export async function POST(request: Request) {
   const mode: AssistantMode = modeIn || prefs.mode;
   const day = todayIn(String(settings.timezone || 'America/Chicago'));
   const userUrls = rows.filter((r) => r.role === 'user').flatMap((r) => urlsIn(r.body));
-  const tools = assistantTools({ member: m, today: day.iso, firecrawlKey: fc ? fc.secret.apiKey || null : null, userUrls });
+  const tools = assistantTools({ member: m, workflowTurn: { id: um.data.id, text }, today: day.iso, firecrawlKey: fc ? fc.secret.apiKey || null : null, userUrls });
   // vidIQ and Virlo tools come from their MCP servers, connected in parallel. If one is down the assistant answers
   // without its tools.
   const mcps: MCPClient[] = [];
@@ -199,7 +210,7 @@ export async function POST(request: Request) {
     maxRetries: 1,
     // Stop in the chat aborts the request, which ends generation; what was written so far is still saved.
     abortSignal: AbortSignal.any([request.signal, AbortSignal.timeout((maxDuration - 5) * 1000)]),
-    onError: ({ error }) => console.warn('assistant', error instanceof Error ? error.message : error),
+    onError: ({ error }) => console.warn('assistant', readable(error,providerName(m.provider))),
   });
 
   const enc = new TextEncoder();
@@ -242,7 +253,7 @@ export async function POST(request: Request) {
           else if (part.type === 'tool-result') {
             send({ t: 'tool-done', name: part.toolName });
             const out = part.output as { proposal?: Record<string, unknown> } | null;
-            if (out && out.proposal && typeof out.proposal === 'object' && proposals.length < 10) { proposals.push(out.proposal); send({ t: 'proposal', p: out.proposal }); }
+            if (out && out.proposal && typeof out.proposal === 'object' && (out.proposal.kind !== 'workflow' || part.toolName === 'build_workflow' && !proposals.some(p => p.workflowId === out.proposal?.workflowId)) && proposals.length < 10) { proposals.push(out.proposal); send({ t: 'proposal', p: out.proposal }); }
           }
           else if (part.type === 'finish') usage = part.totalUsage;
           else if (part.type === 'error') { failed = part.error; error = readable(part.error, name); }
@@ -269,7 +280,7 @@ export async function POST(request: Request) {
       // Proposals are stored with the reply so their cards (and the Create buttons) survive a reload.
       if (reply.trim() || proposals.length) {
         const saved = await sb.from('ai_messages').insert({
-          thread_id: threadId, role: 'assistant', body: reply.trim().slice(0, 20000) || 'Here is the proposal. Nothing is saved until you click the button.',
+          thread_id: threadId, role: 'assistant', body: reply.trim().slice(0, 20000) || (proposals.some(p => p.kind === 'workflow') ? 'Your workflow draft is ready to open.' : 'Here is the proposal. Nothing is saved until you click the button.'),
           meta: { provider: wm.provider, model: wm.modelId, mode, tools: used, ...(fellBack.length ? { fellBack } : {}),
             ...(thinking.trim() ? { thinking: thinking.trim().slice(0, 12000), thinkMs: thinkMs || (thinkFrom ? Date.now() - thinkFrom : 0) } : {}), ...(proposals.length ? { proposals } : {}), ...(error ? { error } : {}) },
         });
