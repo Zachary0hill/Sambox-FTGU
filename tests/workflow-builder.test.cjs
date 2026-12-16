@@ -54,3 +54,27 @@ test('only Super Admin chat registers the agent and repeated calls share one ina
   const results=await Promise.all([1,2].map(()=>tool.execute({brief:'Build a workflow'},{})));
   assert.equal(count,1);assert.deepEqual(results[0],results[1]);
 });
+test('a Scheduled handoff to Buffer keeps the requested trigger and one draft step',()=>{
+  const {triggerFitsRequest,triggerFromRequest} = load('lib/automations/catalog.ts');
+  const statuses = {...choices,status:[['Filming','Filming'],['Scheduled','Scheduled'],['Approved','Approved']]};
+  const build = (trigger, steps) => buildGraph(planSchema.parse({name:'Buffer',trigger,steps}),'User instructions',statuses,'America/Chicago');
+  // The model restated "Status changes to Scheduled" but picked Editor Status → Approved, and split one handoff in two.
+  const graph = build({key:'edit_status',value:'approved',request:"When a project's Status changes to Scheduled"},
+    [{type:'action',key:'buffer_draft',message:''},{type:'action',key:'buffer_draft',message:'project.title'}]);
+  assert.equal(graph.trigger.key,'publishing_scheduled');
+  assert.deepEqual(graph.steps.map(n=>[n.key,n.message]),[['buffer_draft','']]);
+  // Other actions twice in a row are kept: two messages, two stage moves.
+  const kept = build({key:'status',value:'Filming',request:'When Status becomes Filming'},
+    [{type:'action',key:'status_next'},{type:'action',key:'status_next'},{type:'action',key:'email_editor',message:'a'},{type:'action',key:'email_editor',message:'b'}]);
+  assert.equal(kept.steps.length,4);
+  assert.equal(triggerFitsRequest('edit_status','approved','When the Editor Status becomes Approved'),true);
+  assert.deepEqual(triggerFromRequest('When the Editor Status becomes Approved',['Approved']),{key:'edit_status',value:'approved'});
+  assert.equal(triggerFromRequest('When something happens',['Scheduled']),null);
+  // A saved draft with the contradiction asks for a check until a person saves a trigger.
+  const saved = {...graph,trigger:{...graph.trigger,key:'edit_status',value:'approved'}};
+  assert.ok(issuesOf(saved,{}).some(x=>x.title==='Check the trigger' && /Status changes to Scheduled/.test(x.body)));
+  assert.ok(!issuesOf({...saved,trigger:{...saved.trigger,confirmed:true}},{}).some(x=>x.title==='Check the trigger'));
+  // The unmapped-channel gap is listed once, however many draft steps there are.
+  const twice = {...graph,steps:[graph.steps[0],{...graph.steps[0],id:'second'}]};
+  assert.equal(issuesOf(twice,{buffer:true,bufferDraftMapping:false,bufferChannels:9}).filter(x=>x.title==='Assign Buffer channels to brands').length,1);
+});

@@ -88,6 +88,38 @@ export function triggerText(key: string, value: string | null | undefined, statu
   return t.label + ' ' + shown;
 }
 
+// Triggers whose value is a named stage. The Automations Agent restates the trigger it was asked for (trigger.request,
+// kept as graph.trigger.text), and the stage that sentence names must be the value it picked: "Status changes to
+// Scheduled" is never Editor Status → Approved. Used by the builder (builder-plan.ts) and the canvas (issuesOf).
+const STAGE_TRIGGERS = ['status', 'edit_status', 'thumb_status', 'approval', 'idea_stage'];
+const mentions = (text: string, phrase: string) =>
+  new RegExp('(^|[^a-z0-9])' + phrase.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-z0-9])').test(text.toLowerCase());
+const stageOptions = (def: TriggerDef, statuses: string[]): Choice[] =>
+  def.values === 'statuses' ? statuses.map((s) => [s, s]) : (def.values || []) as Choice[];
+
+export function triggerFitsRequest(key: string, value: string, text: string | null | undefined) {
+  const def = triggerById(key);
+  if (!def || !STAGE_TRIGGERS.includes(key) || !value || !text?.trim()) return true;
+  const label = def.values === 'statuses' ? value : stageOptions(def, []).find(([id]) => id === value)?.[1];
+  return !label || mentions(text, label);
+}
+
+// The one stage trigger a sentence names, if it names exactly one. When a stage label fits several triggers
+// ("Approved" is an Editor Status, a Sponsor Approval and an idea stage), the trigger named most specifically wins:
+// "Editor Status" over "Status".
+export function triggerFromRequest(text: string, statuses: string[]): { key: string; value: string } | null {
+  const found: { key: string; value: string; named: number }[] = [];
+  for (const key of STAGE_TRIGGERS) {
+    const def = triggerById(key)!;
+    for (const [id, label] of stageOptions(def, statuses)) {
+      if (mentions(text, label)) found.push({ key, value: id, named: def.valueLabel && mentions(text, def.valueLabel) ? def.valueLabel.length : 0 });
+    }
+  }
+  const best = Math.max(0, ...found.map((f) => f.named));
+  const top = found.length === 1 ? found : found.filter((f) => f.named === best && best > 0);
+  return top.length === 1 ? { key: top[0].key, value: top[0].value } : null;
+}
+
 // Saved workflows from before structured triggers keep only labels.
 export function triggerOf(raw: { key?: string; value?: string; label?: string } | null | undefined) {
   const r = raw || {};

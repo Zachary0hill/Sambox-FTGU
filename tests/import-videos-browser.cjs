@@ -58,6 +58,9 @@ onBoard:{studiotour:'POD-S2612-01'},close:()=>{window.closes++;root.render(null)
     assert.equal(await fits(), true);
     await shot('review');
     // The calendar opens over the dialog, and a row can have its own deadline.
+    // The row sits under the sticky footer until scrolled; a scroll while it is open closes it.
+    await page.locator('#vid-due-3').evaluate(el => el.scrollIntoView({ block: 'center' }));
+    await page.waitForTimeout(100);
     await page.locator('#vid-due-3').click();
     await shot('calendar');
     await page.locator('[data-day="2026-12-18"]').click();
@@ -105,6 +108,40 @@ onBoard:{studiotour:'POD-S2612-01'},close:()=>{window.closes++;root.render(null)
     assert.deepEqual(last.rows.map(r => [r.title, r.brief, r.channel, r.due]), [['One', 'Film notes', 'jxs', ''], ['Two', '', 'pod', '']]);
     assert.equal(last.batch.due, '');
 
+    // The count under the box, repeats within the list, select all, add and remove.
+    await page.evaluate(() => window.open_());
+    const box = page.getByLabel('Video titles, one per line');
+    await box.fill('Zip ups\nHoodie drop\nzip-ups');
+    await page.getByText('3 videos found, one project each.').waitFor();
+    await box.press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter');
+    assert.equal(await page.getByLabel('Import video 3', { exact: true }).isChecked(), false, 'a repeat in the list starts unchecked');
+    await page.getByText('Same title as video 1 in this list. Check it to add both.').waitFor();
+    await page.getByLabel('Select all', { exact: true }).check();
+    assert.equal(await page.getByLabel('Import video 3', { exact: true }).isChecked(), true);
+    await page.getByRole('button', { name: 'Leave out duplicates' }).click();
+    assert.equal(await page.getByLabel('Import video 3', { exact: true }).isChecked(), false);
+    await page.getByRole('button', { name: 'Remove video 2' }).click();
+    assert.equal(await page.getByLabel('Title 2', { exact: true }).inputValue(), 'zip-ups');
+    await page.getByRole('button', { name: '+ Add a video' }).click();
+    assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Title 3', 'the new row takes focus');
+    await page.getByText('Add a title.').waitFor();
+    await page.keyboard.type('Behind the scenes');
+    await page.getByLabel('Channel', { exact: true }).selectOption('pod');
+    await page.getByLabel('Content type', { exact: true }).selectOption('short');
+    await shot('tools');
+    page.once('dialog', d => d.dismiss());
+    await page.getByRole('button', { name: 'Back' }).click();
+    assert.equal(await page.getByLabel('Title 1', { exact: true }).count(), 1, 'going back after edits asks first');
+    await create(2).click();
+    await page.getByRole('dialog').waitFor({ state: 'detached' });
+    assert.deepEqual((await page.evaluate(() => window.saves.at(-1))).rows.map(r => r.title), ['Zip ups', 'Behind the scenes']);
+    // A spreadsheet paste without its header row is caught before review.
+    await page.evaluate(() => window.open_());
+    await box.fill('One\tNotes\nTwo\tNotes');
+    await shot('noheader');
+    await page.getByText(/Copy the header row too/).waitFor({ timeout: 3000 });
+    assert.equal(await page.getByRole('button', { name: 'Review videos' }).isDisabled(), true);
+
     // Text carried over from the Ideas import; closing asks first.
     await page.evaluate(() => window.open_({ doc: { text: 'Carried over', filename: '' } }));
     assert.equal(await page.getByLabel('Video titles, one per line').inputValue(), 'Carried over');
@@ -123,6 +160,6 @@ onBoard:{studiotour:'POD-S2612-01'},close:()=>{window.closes++;root.render(null)
     assert.equal(await page.getByText('Choose a channel.', { exact: true }).count(), 1, 'a missing batch choice is said once');
     await shot('long');
     assert.deepEqual(errors, []);
-    console.log('PASS: paste, batch settings, row override, duplicate warning, database error, lost-answer retry, CSV upload, permissions, phone fit, discard prompt, no browser errors.');
+    console.log('PASS: paste, batch settings, row override, duplicate warning, database error, lost-answer retry, CSV upload, permissions, phone fit, discard prompt, live count, list repeats, select all, add and remove rows, shortcut, no browser errors.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -86,3 +86,13 @@ test('mixed deadlines are listed per project in the assignment email', () => {
     batch: [{ job: 'P-01', title: 'One', due: 'Tue, Dec 15' }, { job: 'P-02', title: 'Two' }] });
   for (const part of ['P-01: One (due Tue, Dec 15)', 'P-02: Two']) assert.ok(mail.text.includes(part), part);
 });
+
+test('the live count never throws, and repeated titles point at the first one', () => {
+  const { countVideos, repeatsOf, blankVideo } = loader()('lib/ideas/import-videos.js');
+  assert.deepEqual(countVideos('  ', { channels, types }), { count: 0, error: '' });
+  assert.deepEqual(countVideos('One\nTwo\nThree', { channels, types }), { count: 3, error: '' });
+  assert.match(countVideos('One\tNotes\nTwo\tNotes', { channels, types }).error, /header row/);
+  assert.equal(countVideos(Array.from({ length: 101 }, (_, i) => 'Video ' + i).join('\n'), { channels, types }).count, 0);
+  assert.deepEqual(repeatsOf([{ title: 'Studio tour' }, { title: 'Zip ups' }, { title: 'studio  TOUR!' }, { title: '' }, { title: '' }]), [-1, -1, 0, -1, -1]);
+  assert.equal(blankVideo().selected, true);
+});

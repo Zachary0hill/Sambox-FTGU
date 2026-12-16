@@ -1,0 +1,415 @@
+{
+  "colors": [
+    {
+      "value": "#FFFFFF",
+      "count": 392
+    },
+    {
+      "value": "#111111",
+      "count": 376
+    },
+    {
+      "value": "#666666",
+      "count": 194
+    },
+    {
+      "value": "#F0F0F0",
+      "count": 152
+    },
+    {
+      "value": "#ECECEC",
+      "count": 98
+    },
+    {
+      "value": "#707070",
+      "count": 89
+    },
+    {
+      "value": "#3A3A3A",
+      "count": 78
+    },
+    {
+      "value": "#555555",
+      "count": 77
+    },
+    {
+      "value": "#2A2A2A",
+      "count": 61
+    },
+    {
+      "value": "#E0E0E0",
+      "count": 53
+    },
+    {
+      "value": "#E6E6E6",
+      "count": 44
+    },
+    {
+      "value": "#2F5BD3",
+      "count": 38
+    },
+    {
+      "value": "#C42B2F",
+      "count": 32
+    },
+    {
+      "value": "#E6F5EC",
+      "count": 27
+    },
+    {
+      "value": "#1B653B",
+      "count": 27
+    },
+    {
+      "value": "#EBEBEB",
+      "count": 22
+    },
+    {
+      "value": "#9A9A9A",
+      "count": 22
+    },
+    {
+      "value": "rgba(0,0,0,0.25)",
+      "count": 21
+    },
+    {
+      "value": "#A66BD6",
+      "count": 17
+    },
+    {
+      "value": "#A63A5C",
+      "count": 14
+    },
+    {
+      "value": "#1F1F1F",
+      "count": 14
+    },
+    {
+      "value": "#FFF4D6",
+      "count": 13
+    },
+    {
+      "value": "#6B4A00",
+      "count": 13
+    },
+    {
+      "value": "#22844C",
+      "count": 12
+    },
+    {
+      "value": "#E0567F",
+      "count": 12
+    },
+    {
+      "value": "#9B1C13",
+      "count": 11
+    },
+    {
+      "value": "#E9EFFD",
+      "count": 9
+    },
+    {
+      "value": "#FDE8E5",
+      "count": 9
+    },
+    {
+      "value": "#7A45C4",
+      "count": 9
+    },
+    {
+      "value": "#F3ECFB",
+      "count": 8
+    },
+    {
+      "value": "#CFCFCF",
+      "count": 8
+    },
+    {
+      "value": "#DB3587",
+      "count": 6
+    },
+    {
+      "value": "#F08A5D",
+      "count": 6
+    },
+    {
+      "value": "#9A6A00",
+      "count": 6
+    },
+    {
+      "value": "#FAFAFA",
+      "count": 5
+    },
+    {
+      "value": "#D6D6D6",
+      "count": 5
+    },
+    {
+      "value": "#F4F4F4",
+      "count": 4
+    },
+    {
+      "value": "rgba(0,0,0,0.08)",
+      "count": 4
+    },
+    {
+      "value": "rgba(0,0,0,0.04)",
+      "count": 4
+    },
+    {
+      "value": "#5B2E9E",
+      "count": 3
+    }
+  ],
+  "fontFamilies": [
+    {
+      "value": "Montserrat, Inter, sans-serif",
+      "count": 64
+    },
+    {
+      "value": "inherit",
+      "count": 53
+    },
+    {
+      "value": "Inter,system-ui,sans-serif",
+      "count": 19
+    },
+    {
+      "value": "Inter, system-ui, sans-serif",
+      "count": 19
+    }
+  ],
+  "fontSizes": [
+    {
+      "value": "13px",
+      "count": 201
+    },
+    {
+      "value": "12px",
+      "count": 182
+    },
+    {
+      "value": "11px",
+      "count": 146
+    },
+    {
+      "value": "15px",
+      "count": 119
+    },
+    {
+      "value": "14px",
+      "count": 92
+    },
+    {
+      "value": "16px",
+      "count": 41
+    },
+    {
+      "value": "22px",
+      "count": 25
+    },
+    {
+      "value": "26px",
+      "count": 22
+    },
+    {
+      "value": "18px",
+      "count": 7
+    },
+    {
+      "value": "30px",
+      "count": 5
+    },
+    {
+      "value": "20px",
+      "count": 4
+    },
+    {
+      "value": "28px",
+      "count": 4
+    },
+    {
+      "value": "24px",
+      "count": 1
+    },
+    {
+      "value": "36px",
+      "count": 1
+    }
+  ],
+  "radii": [
+    {
+      "value": "999px",
+      "count": 268
+    },
+    {
+      "value": "12px",
+      "count": 104
+    },
+    {
+      "value": "18px",
+      "count": 69
+    },
+    {
+      "value": "6px",
+      "count": 61
+    },
+    {
+      "value": "10px",
+      "count": 55
+    },
+    {
+      "value": "16px",
+      "count": 26
+    },
+    {
+      "value": "8px",
+      "count": 17
+    },
+    {
+      "value": "14px",
+      "count": 8
+    },
+    {
+      "value": "2px",
+      "count": 4
+    },
+    {
+      "value": "7px",
+      "count": 1
+    },
+    {
+      "value": "20px",
+      "count": 1
+    },
+    {
+      "value": "22px",
+      "count": 1
+    }
+  ],
+  "spacing": [
+    {
+      "value": "0",
+      "count": 213
+    },
+    {
+      "value": "3px",
+      "count": 129
+    },
+    {
+      "value": "8px",
+      "count": 126
+    },
+    {
+      "value": "12px",
+      "count": 123
+    },
+    {
+      "value": "6px",
+      "count": 102
+    },
+    {
+      "value": "10px",
+      "count": 80
+    },
+    {
+      "value": "0 8px",
+      "count": 64
+    },
+    {
+      "value": "2px",
+      "count": 63
+    },
+    {
+      "value": "14px",
+      "count": 53
+    },
+    {
+      "value": "12px 14px",
+      "count": 47
+    },
+    {
+      "value": "0 5px",
+      "count": 38
+    },
+    {
+      "value": "4px",
+      "count": 28
+    },
+    {
+      "value": "0 14px",
+      "count": 23
+    },
+    {
+      "value": "0 38px 0 14px",
+      "count": 22
+    },
+    {
+      "value": "8px 14px",
+      "count": 20
+    },
+    {
+      "value": "0 12px",
+      "count": 19
+    },
+    {
+      "value": "6px 8px 28px",
+      "count": 19
+    },
+    {
+      "value": "0 12px 0 14px",
+      "count": 18
+    },
+    {
+      "value": "16px 16px 32px",
+      "count": 14
+    },
+    {
+      "value": "0 16px 0 4px",
+      "count": 13
+    },
+    {
+      "value": "18px",
+      "count": 13
+    },
+    {
+      "value": "8px 16px 10px",
+      "count": 13
+    },
+    {
+      "value": "0 6px",
+      "count": 13
+    },
+    {
+      "value": "0 7px",
+      "count": 9
+    },
+    {
+      "value": "1px",
+      "count": 8
+    },
+    {
+      "value": "0 16px",
+      "count": 7
+    },
+    {
+      "value": "8px 4px 8px 14px",
+      "count": 7
+    },
+    {
+      "value": "16px",
+      "count": 6
+    },
+    {
+      "value": "-12px 0",
+      "count": 6
+    },
+    {
+      "value": "12px 0",
+      "count": 6
+    }
+  ],
+  "googleFonts": [
+    "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:wght@900&display=swap"
+  ]
+}
