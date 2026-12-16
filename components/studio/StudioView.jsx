@@ -30,6 +30,7 @@ import SyncPicker from './SyncPicker';
 import Performance from './Performance';
 import Workload from './Workload';
 import EditorReconciliation from './EditorReconciliation';
+import EditorPayables from './EditorPayables';
 import AiUsage from './AiUsage';
 import IdeaRules from './IdeaRules';
 import IdeaAutomations from './IdeaAutomations';
@@ -952,8 +953,9 @@ export default function StudioView({ V }) {
                     </div>
                     {" "}
                     {V.adm.editorReport && <EditorReconciliation report={V.adm.editorReport} />}
+                    {V.adm.payablesReport && <EditorPayables key={V.adm.payablesReport.initialEditor + ':' + V.adm.payablesReport.focusProject} report={V.adm.payablesReport} />}
                     {/* app: focusable so the table can be scrolled by keyboard when it has no rows (QA a11y: scrollable-region-focusable) */}
-                    <div tabIndex={0} role="region" aria-label={V.adm.fin.label} style={css("position: relative; overflow-x: auto; padding-bottom: 8px")}>
+                    <div tabIndex={0} role="region" aria-label={V.adm.fin.label} hidden={!!V.adm.payablesReport} style={css((V.adm.payablesReport ? "display: none; " : "") + "position: relative; overflow-x: auto; padding-bottom: 8px")}>
                       <div role="table" aria-label={V.adm.fin.label} style={css(V.adm.fin.wrapStyle)}>
                         <div role="row" style={css(V.adm.fin.headStyle)}>
                           {(V.adm.fin.head || []).map((fh, fh__i) => (

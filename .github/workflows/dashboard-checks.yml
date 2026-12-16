@@ -47,6 +47,7 @@ jobs:
           psql -X -f tests/dev-note-followups-db.sql
           psql -X -f tests/dashboard-adjustments-db.sql
           psql -X -f tests/board-retries-db.sql
+          psql -X -f tests/editor-payables-db.sql
       - name: Build dashboard
         env:
           NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
