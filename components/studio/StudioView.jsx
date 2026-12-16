@@ -4,6 +4,7 @@ import FocusDialog from './FocusDialog';
 import ManagerClients from './ManagerClients';
 import IdeaPlanning from './IdeaPlanning';
 import IdeaImport from './IdeaImport';
+import ImportVideos from './ImportVideos';
 import IdeaMarquee from './IdeaMarquee';
 import NextImage from 'next/image';
 // Generated from the design canvas (YouTube Studio Unified Board, Main.dc.html) by a markup converter.
@@ -90,6 +91,7 @@ export default function StudioView({ V }) {
           </FocusDialog>
         </>
       ) : null}
+      {V.videoImport ? <ImportVideos {...V.videoImport} /> : null}
       {/* app: New project dialog, built from the design's dialog, field and dropdown styles */}
       {V.np.open ? (
         <>
@@ -4249,6 +4251,7 @@ export default function StudioView({ V }) {
                     {" "}
                     {V.canCreateProject ? (
                       <>
+                        <button type="button" onClick={V.openVideoImport} style={css("min-height: 44px; padding: 0 18px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--ink); font-weight: 600; cursor: pointer")}>Import videos</button>
                         <button type="button" onClick={V.newProject} style={css("min-height: 44px; padding: 0 18px; border: 0; border-radius: 14px; background: var(--inv); color: var(--inv-ink); display: inline-flex; align-items: center; gap: 8px; cursor: pointer")}>
                           <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16">
                             <path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"></path>

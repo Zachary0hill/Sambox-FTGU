@@ -44,7 +44,7 @@ root.render(React.createElement(Import,{brands:[{id:'pod',name:'POD HUT'},{id:'o
     assert.equal(await page.getByLabel('Client 1', { exact: true }).inputValue(), 'pod');
     assert.equal(await page.getByLabel('Client 2', { exact: true }).inputValue(), 'other');
     await page.getByLabel('Title 1', { exact: true }).fill('Reviewed first idea');
-    await page.getByRole('article', { name: 'Idea 1', exact: true }).getByText('Review content and references (1)').click();
+    await page.getByRole('article', { name: 'Idea 1', exact: true }).getByText('Review content, hook and references (1)').click();
     assert.match(await page.getByLabel('Content 1', { exact: true }).inputValue(), /studio tour/);
     assert.equal(await page.getByLabel('References 1', { exact: true }).inputValue(), 'https://example.com/one');
     assert.equal(await page.evaluate(() => document.querySelector('dialog').scrollWidth <= document.querySelector('dialog').clientWidth), true);
