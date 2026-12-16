@@ -7,7 +7,7 @@ import { postSlackAlert } from '@/lib/integrations/providers/slack';
 
 type OutboxRow = {
   id: string; workspace_id: string; user_id: string; event: string; kind: NotificationKind; project_id: string | null;
-  actor_id: string | null; data: { due?: string; person?: string; account?: string; note?: string; version?: number };
+  actor_id: string | null; data: { due?: string; person?: string; account?: string; note?: string; version?: number; batch?: { job: string; title: string }[] };
   attempts: number; created_at: string; claimed_at: string;
 };
 type MyN = { email?: boolean; digest?: boolean; slack?: boolean; quiet?: boolean };
@@ -116,8 +116,8 @@ export async function sendQueuedEmails(opts: { workspaceId: string | null; baseU
       kind: r.kind, name: to!.full_name, workspace: wsName.get(r.workspace_id) || 'SantosStudios',
       actor: firstName(profileOf.get(r.actor_id || '')) || 'The team', person: firstName(profileOf.get(d.person || '')) || undefined,
       account: d.account, note: d.note || undefined, version: d.version,
-      project: { title: p!.title, job: p!.job_code, due: dateLabel(d.due), publish: dateLabel(p!.publish_date) },
-      link: base + '/projects?project=' + encodeURIComponent(p!.job_code) + (r.kind === 'comment_mention' ? '&tab=comments' : ''), settingsLink: base + '/settings',
+      project: { title: p!.title, job: p!.job_code, due: dateLabel(d.due), publish: dateLabel(p!.publish_date) }, batch: d.batch,
+      link: d.batch ? base + '/projects' : base + '/projects?project=' + encodeURIComponent(p!.job_code) + (r.kind === 'comment_mention' ? '&tab=comments' : ''), settingsLink: base + '/settings',
     });
     if (!first) await wait(GAP_MS);
     first = false;

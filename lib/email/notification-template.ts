@@ -29,6 +29,8 @@ export type NotificationEmailInput = {
   note?: string;
   version?: number;
   project: { title: string; job: string; due?: string; publish?: string };
+  // Every project in a bulk assignment, so the editor gets one email for all of them.
+  batch?: { job: string; title: string }[];
   link: string;
   settingsLink: string;
 };
@@ -41,6 +43,7 @@ function copyFor(o: NotificationEmailInput): Copy {
   const who = o.person || o.actor;
   switch (o.kind) {
     case 'edit_assigned':
+      if (o.batch) return { tone: 'assignment', subject: 'New edits: ' + o.batch.length + ' projects', heading: "You're editing " + o.batch.length + ' new projects', lead: o.actor + ' assigned you ' + o.batch.length + ' projects to edit.', dueLabel: 'Edits due' };
       return { tone: 'assignment', subject: 'New edit: ' + t, heading: "You're editing " + t, lead: o.actor + ' assigned you to edit ' + t + '.', dueLabel: 'Edit due' };
     case 'thumb_assigned':
       return { tone: 'assignment', subject: 'New thumbnail: ' + t, heading: "You're designing " + t, lead: o.actor + ' assigned you the thumbnail for ' + t + '.', dueLabel: 'Thumbnail due' };
@@ -77,9 +80,11 @@ export function buildNotificationEmail(o: NotificationEmailInput) {
   const c = copyFor(o);
   const tone = TONE[c.tone];
   const first = (o.name || '').trim().split(' ')[0] || 'there';
-  const facts: [string, string][] = [['Job', o.project.job]];
+  const facts: [string, string][] = o.batch ? o.batch.map((p) => [p.job, p.title]) : [['Job', o.project.job]];
   if (c.dueLabel && o.project.due) facts.push([c.dueLabel, o.project.due]);
-  if (o.project.publish) facts.push(['Publishing', o.project.publish]);
+  if (o.project.publish && !o.batch) facts.push(['Publishing', o.project.publish]);
+  const cardTitle = o.batch ? o.batch.length + ' projects' : o.project.title;
+  const openLabel = o.batch ? 'Open the board' : 'Open the project';
   const fine = "You get this email because you're on the " + o.workspace + ' production board. You can turn off email alerts in Settings.';
 
   const html = `<!doctype html>
@@ -103,14 +108,14 @@ export function buildNotificationEmail(o: NotificationEmailInput) {
 </td></tr>` : ''}
 <tr><td style="padding:20px 32px 0;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F6F6F6;border-radius:16px;">
-    <tr><td style="padding:16px 18px 4px;font-size:15px;font-weight:700;line-height:1.35;color:#111111;">${esc(o.project.title)}</td></tr>
+    <tr><td style="padding:16px 18px 4px;font-size:15px;font-weight:700;line-height:1.35;color:#111111;">${esc(cardTitle)}</td></tr>
     ${facts.map(([k, v]) => `<tr><td style="padding:4px 18px;font-size:13px;line-height:1.5;color:#4A4A4A;"><span style="color:#707070;">${esc(k)}</span>&nbsp;&nbsp;${esc(v)}</td></tr>`).join('\n    ')}
     <tr><td style="height:12px;line-height:12px;font-size:0;">&nbsp;</td></tr>
   </table>
 </td></tr>
 <tr><td style="padding:28px 32px 0;">
   <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="background:#111111;border-radius:14px;">
-    <a href="${esc(o.link)}" style="display:inline-block;padding:14px 22px;font-size:14px;font-weight:600;color:#FFFFFF;text-decoration:none;">Open the project</a>
+    <a href="${esc(o.link)}" style="display:inline-block;padding:14px 22px;font-size:14px;font-weight:600;color:#FFFFFF;text-decoration:none;">${openLabel}</a>
   </td></tr></table>
 </td></tr>
 <tr><td style="padding:24px 32px 32px;"><div style="border-top:1px solid #F0F0F0;padding-top:16px;font-size:12px;line-height:1.5;color:#8A8A8A;">${esc(fine)} <a href="${esc(o.settingsLink)}" style="color:#4A4A4A;">Email settings</a></div></td></tr>
@@ -120,8 +125,8 @@ export function buildNotificationEmail(o: NotificationEmailInput) {
 
   const text = [
     'Hi ' + first + ',', '', c.lead, ...(o.note ? ['', '"' + o.note + '"'] : []), '',
-    o.project.title, ...facts.map(([k, v]) => k + ': ' + v), '',
-    'Open the project: ' + o.link, '', fine, 'Email settings: ' + o.settingsLink,
+    cardTitle, ...facts.map(([k, v]) => k + ': ' + v), '',
+    openLabel + ': ' + o.link, '', fine, 'Email settings: ' + o.settingsLink,
   ].join('\n');
 
   return { subject: c.subject, html, text };

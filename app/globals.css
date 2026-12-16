@@ -424,6 +424,20 @@ textarea:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px }
 .idea-handoff-dialog button { padding:8px 12px; border:1px solid var(--border); border-radius:8px; background:var(--surface-2); color:var(--ink); cursor:pointer; }
 .idea-handoff-dialog button:disabled { opacity:.5; cursor:default; }
 .idea-handoff-dialog footer { margin-top:18px; }
+.idea-send { display:grid; gap:8px; margin-top:8px; font-size:14px; }
+.idea-send p { margin:0; color:var(--ink-3); }
+.idea-send p[role=alert] { color:var(--red-ink); font-weight:600; }
+.idea-send fieldset { margin:8px 0 0; padding:0; border:0; }
+.idea-send legend,.idea-send > label { padding:0; font-size:13px; font-weight:600; }
+.idea-send > label { margin-top:8px; }
+.idea-send select { width:100%; min-height:44px; box-sizing:border-box; padding:0 12px; border:1px solid var(--border); border-radius:12px; background:var(--surface-2); color:var(--ink); font:inherit; }
+.idea-send-stages { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:8px; margin-top:8px; }
+.idea-send-stages label { display:flex; align-items:center; gap:10px; min-height:44px; padding:8px 14px; border:1px solid var(--border); border-radius:12px; background:var(--surface-2); cursor:pointer; }
+.idea-send-stages label:has(:checked) { border-color:var(--ink); }
+.idea-send-stages small { display:block; color:var(--muted); font-size:12px; }
+.idea-send details,.idea-send [role=note] { margin-top:8px; color:var(--ink-3); }
+.idea-send ul { margin:6px 0 0; padding-left:20px; }
+.idea-handoff-dialog .idea-send-go { min-height:44px; padding:0 18px; border-color:var(--inv); border-radius:12px; background:var(--inv); color:var(--inv-ink); font-weight:700; }
 .idea-handoff-text { white-space:pre-wrap; }
 .idea-archive-project { width:fit-content; border:0; padding:4px 0; background:transparent; color:var(--link); font:inherit; font-size:13px; text-align:left; cursor:pointer; }
 

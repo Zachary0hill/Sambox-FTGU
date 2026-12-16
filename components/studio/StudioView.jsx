@@ -35,7 +35,7 @@ import AiUsage from './AiUsage';
 import IdeaRules from './IdeaRules';
 import IdeaAutomations from './IdeaAutomations';
 import IdeaConvert from './IdeaConvert';
-import { ArchiveProjectLink, HandoffPreview, HistoricalHandoffs } from './IdeaHandoffs';
+import { ArchiveProjectLink, HandoffPreview, HistoricalHandoffs, SendToProduction } from './IdeaHandoffs';
 import IdeaResearch from './IdeaResearch';
 import { IdeasToolbar, CoverNotice, IdeasBoard, IdeaDialog, IDEA_SCRIM, IDEA_DLG, IDEA_MAIN, IDEA_TOP, IDEA_SCROLL, IDEA_FOOT, IDEA_SIDE, IDEA_CRUMB, IDEA_LABEL, IDEA_PILL, IDEA_BTN, IDEA_ICONB } from './IdeasBoard';
 
@@ -3172,6 +3172,7 @@ export default function StudioView({ V }) {
                 {V.pg.isIdeas ? (
                   <>
                     {V.ids.handoff && <HandoffPreview {...V.ids.handoff} />}
+                    {V.ids.send && <SendToProduction {...V.ids.send} weekStart={V.weekStart} />}
                     {V.ids.convert ? <IdeaConvert {...V.ids.convert} /> : null}
                     {/* app: research run strip (Super Admin), live through the research_runs realtime subscription */}
                     {V.ids.rs.hasPanel ? (
@@ -5578,6 +5579,7 @@ function IdeaBulkBar({ b, dd }) {
           <>
             {b.canSelectAll ? <button type="button" className="fb-bulk-btn" onClick={b.selectAll} title="Select every idea in this view (⌘A)" style={css(IB_BTN + " height: 32px; padding: 0 10px; font-size: 13px; color: var(--link);")}>{b.selectAllLabel}</button> : null}
             <span aria-hidden="true" style={css(IB_SEP)}></span>
+            {b.canSend ? <button type="button" className="fb-bulk-btn" aria-haspopup="dialog" onClick={b.send} style={css(IB_BTN)}>{ico(<path d="M2.5 8h10M9 4.5L12.5 8 9 11.5"></path>)}Send to production</button> : null}
             <DD d={dd.ideaBulkStage} id="idea-bulk-stage" className="fb-bulk-dd" />
             <DD d={dd.ideaBulkOwner} id="idea-bulk-owner" className="fb-bulk-dd" />
             {b.canResearch || b.canArchive ? <span aria-hidden="true" style={css(IB_SEP)}></span> : null}

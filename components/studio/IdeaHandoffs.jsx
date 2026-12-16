@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { scriptBeats } from '../../lib/studio/script';
+import DateField from './DateField';
 
 function Dialog({ title, close, busy, children }) {
   const ref = useRef(null);
@@ -44,6 +45,57 @@ export function HandoffPreview({ data, busy, close, confirm }) {
     {urls.length ? <ul>{urls.map(url => <li key={url}><a href={url} target="_blank" rel="noreferrer">{url}</a></li>)}</ul>
       : !summary && <p>No research or reference links.</p>}
     <footer><button type="button" onClick={confirm} disabled={busy}>{busy ? 'Approving…' : 'Approve and create project'}</button></footer>
+  </Dialog>;
+}
+
+const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
+
+// Ideas > bulk bar > Send to production. One set of choices covers every selected idea.
+export function SendToProduction({ ideas, skipped, unchecked, limit, stages, types, byFormat, canAssign, editors, weekStart, close, confirm }) {
+  const [choice, setChoice] = useState({ status: stages[0]?.id || '', type: '', due: '', editor: '' });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const pick = patch => { setChoice(old => ({ ...old, ...patch })); setError(''); };
+  const over = ideas.length > limit;
+  const ready = ideas.length > 0 && !over && choice.status && choice.type;
+  async function submit(event) {
+    event.preventDefault();
+    if (!ready || busy) return;
+    setBusy(true); setError('');
+    try { await confirm({ ...choice, type: choice.type === 'format' ? '' : choice.type }); }
+    catch (e) { setError(e.message || 'The projects could not be confirmed. Try again; nothing will be created twice.'); setBusy(false); }
+  }
+  return <Dialog title="Send to production" close={close} busy={busy}>
+    <form className="idea-send" onSubmit={submit}>
+      <p>{ideas.length ? 'Creates ' + plural(ideas.length, 'project') + ' now, without the approval steps.' : 'None of the selected ideas can be sent.'}</p>
+      <fieldset disabled={busy}>
+        <legend>Stage</legend>
+        <div className="idea-send-stages">{stages.map(x => <label key={x.id}>
+          <input type="radio" name="idea-send-stage" checked={choice.status === x.id} onChange={() => pick({ status: x.id })} />
+          <span><strong>{x.label}</strong><small>Starts in {x.status}</small></span></label>)}</div>
+      </fieldset>
+      <label htmlFor="idea-send-type">Content type</label>
+      <select id="idea-send-type" required disabled={busy} value={choice.type} onChange={e => pick({ type: e.target.value })}>
+        <option value="" disabled>Choose a content type</option>
+        {byFormat && <option value="format">Match each idea’s format</option>}
+        {types.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
+      </select>
+      {canAssign && <>
+        <label htmlFor="idea-send-due">Edit deadline (optional)</label>
+        <DateField id="idea-send-due" value={choice.due} onChange={due => pick({ due })} placeholder="No deadline" weekStart={weekStart} />
+        <label htmlFor="idea-send-editor">Editor (optional)</label>
+        <select id="idea-send-editor" disabled={busy} value={choice.editor} onChange={e => pick({ editor: e.target.value })}>
+          <option value="">Unassigned</option>
+          {editors.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+      </>}
+      {unchecked.length > 0 && <details><summary>{plural(unchecked.length, 'idea')} {unchecked.length === 1 ? 'has' : 'have'} unfinished checklist items, such as notes</summary>
+        <ul>{unchecked.map((title, n) => <li key={n}>{title}</li>)}</ul></details>}
+      {skipped.length > 0 && <div role="note"><strong>{plural(skipped.length, 'idea')} will not be sent</strong><ul>{skipped.map((text, n) => <li key={n}>{text}</li>)}</ul></div>}
+      {over && <p role="alert">Send up to {limit} ideas at a time. {ideas.length} are selected.</p>}
+      {error && <p role="alert">{error}</p>}
+      <footer><button type="submit" className="idea-send-go" disabled={!ready || busy}>{busy ? 'Creating…' : 'Create ' + plural(ideas.length, 'project')}</button></footer>
+    </form>
   </Dialog>;
 }
 
