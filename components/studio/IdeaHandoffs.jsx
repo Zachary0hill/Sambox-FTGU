@@ -4,14 +4,14 @@ import { useEffect, useRef, useState } from 'react';
 import { scriptBeats } from '../../lib/studio/script';
 import DateField from './DateField';
 
-function Dialog({ title, close, busy, children }) {
+export function Dialog({ title, close, busy, wide, children }) {
   const ref = useRef(null);
   useEffect(() => {
     const dialog = ref.current;
     dialog.showModal();
     return () => dialog.close();
   }, []);
-  return <dialog ref={ref} className="idea-handoff-dialog" aria-label={title}
+  return <dialog ref={ref} className={'idea-handoff-dialog' + (wide ? ' idea-handoff-wide' : '')} aria-label={title}
     onCancel={event => { event.preventDefault(); if (!busy) close(); }}>
     <header><h2>{title}</h2><button type="button" disabled={busy} onClick={close}>Close</button></header>
     {children}

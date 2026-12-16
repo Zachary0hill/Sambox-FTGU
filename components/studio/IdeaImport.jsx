@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
-import { HOOK_LIMIT, IDEA_TEMPLATE, IMPORT_LIMIT, decodeImportFile, parseIdeaDocument, validateImportIdea } from '../../lib/ideas/import-document';
+import { HOOK_LIMIT, IDEA_TEMPLATE, IMPORT_ACCEPT, IMPORT_LIMIT, parseIdeaDocument, readImportFile, validateImportIdea } from '../../lib/ideas/import-document';
 
 const field = { width: '100%', boxSizing: 'border-box', padding: 10, border: '1px solid var(--border)', borderRadius: 10, background: 'var(--surface-2)', color: 'var(--ink)', font: 'inherit' };
 const button = { ...field, width: 'auto', minHeight: 44, cursor: 'pointer' };
 const stack = { display: 'grid', gap: 12 };
 
-export default function IdeaImport({ brands, onImport, onComplete }) {
+export default function IdeaImport({ brands, onImport, onComplete, onFilmed }) {
   const dialog = useRef(null);
   const running = useRef(false);
   const readVersion = useRef(0);
@@ -42,12 +42,7 @@ export default function IdeaImport({ brands, onImport, onComplete }) {
     const version = ++readVersion.current;
     setError(''); setReading(true);
     try {
-      if (!/\.(md|markdown|txt|json|csv)$/i.test(file.name)) throw new Error(/\.(docx?|pdf|pages|rtf|odt|gdoc)$/i.test(file.name)
-        ? 'Word, Google Docs and PDF files cannot be uploaded directly. Export as Markdown or plain text (.md or .txt), or copy the text and paste it below.'
-        : 'Choose a Markdown (.md), text (.txt), JSON or CSV file.');
-      if (file.size > IMPORT_LIMIT * 4) throw new Error('Choose a file smaller than 1 MB, or split the shoot list into smaller files.');
-      const content = decodeImportFile(await file.arrayBuffer());
-      if (content.length > IMPORT_LIMIT) throw new Error('Choose a document of up to 250,000 characters.');
+      const content = await readImportFile(file);
       if (version === readVersion.current) { setText(content); setFilename(file.name); setRows(null); }
     } catch (err) { if (version === readVersion.current) setError(err.message); }
     finally { if (version === readVersion.current) setReading(false); }
@@ -85,6 +80,7 @@ export default function IdeaImport({ brands, onImport, onComplete }) {
           <div><h2 id="idea-import-title" style={{ margin: 0 }}>Import ideas</h2><p>Upload a shoot list or CSV, or paste a list with one idea per line. Review each idea and its client before adding them to Inbox.</p></div>
           <button type="button" aria-label="Close idea import" style={button} disabled={busy} onClick={close}>Close</button>
         </header>
+        {onFilmed && !result && !attempted && <p style={{ margin: 0 }}>Already filmed? <button type="button" style={button} onClick={() => onFilmed({ text, filename })}>Import to the project board</button></p>}
         {error && <p role="alert" style={{ color: 'var(--red-ink)' }}>{error}</p>}
         {result ? <div role="status" style={stack}>
           <h3>{result.created} {result.created === 1 ? 'idea' : 'ideas'} imported</h3>
@@ -92,7 +88,7 @@ export default function IdeaImport({ brands, onImport, onComplete }) {
           <button type="button" style={button} onClick={close}>Done</button>
         </div> : <>
           {!rows ? <>
-            <label style={stack}>Upload document<input type="file" accept=".md,.markdown,.txt,.json,.csv,text/markdown,text/plain,application/json,text/csv" onChange={read} disabled={reading} /></label>
+            <label style={stack}>Upload document<input type="file" accept={IMPORT_ACCEPT} onChange={read} disabled={reading} /></label>
             {filename && <p>{filename}</p>}
             <label style={stack}>Or paste your document<textarea value={text} onChange={event => { setText(event.target.value); setFilename(''); setError(''); }} rows={10} maxLength={IMPORT_LIMIT} disabled={reading} style={field} /></label>
             <p>Use a “## Idea title” heading (or an “Idea 1: Title” line) for each idea and “Client: POD HUT” to match a brand. Descriptions, scripts and reference links are preserved. “Hook:” becomes the cover text (up to 24 characters); longer hooks stay in the content. Up to 100 ideas per import.</p>
@@ -113,11 +109,11 @@ export default function IdeaImport({ brands, onImport, onComplete }) {
                 <label>Title<input aria-label={`Title ${i + 1}`} style={field} value={row.title} maxLength={300} onChange={e => update(i, { title: e.target.value })} /></label>
                 <label>Brand / client<select aria-label={`Client ${i + 1}`} style={field} value={row.brandId} onChange={e => update(i, { brandId: e.target.value, brandWarning: '' })}><option value="">Choose client</option>{brands.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
                 {row.brandWarning && <p style={{ margin: 0 }}>{row.brandWarning}</p>}
-                <label>Cover hook ({row.hook.length}/{HOOK_LIMIT})<input aria-label={`Cover hook ${i + 1}`} style={field} value={row.hook} maxLength={HOOK_LIMIT} placeholder="2 to 4 punchy words (optional)" onChange={e => update(i, { hook: e.target.value.slice(0, HOOK_LIMIT), hookWarning: '' })} /></label>
-                {row.hookWarning && <p style={{ margin: 0 }}>{row.hookWarning}</p>}
                 {problemOf(row) && problemOf(row) !== 'Choose a client for this idea.' && <p style={{ margin: 0, color: 'var(--red-ink)' }}>Needs a change: {problemOf(row)}</p>}
+                {row.hookWarning && <p style={{ margin: 0 }}>{row.hookWarning}</p>}
                 {row.warnings?.length > 0 && <ul style={{ margin: 0, paddingLeft: 20 }}>{row.warnings.map(w => <li key={w}>{w}</li>)}</ul>}
-                <details open={!!row.error}><summary>Review content and references ({row.refs.length})</summary><div style={{ ...stack, marginTop: 12 }}>
+                <details open={!!row.error}><summary>Review content, hook and references ({row.refs.length})</summary><div style={{ ...stack, marginTop: 12 }}>
+                  <label>Cover hook ({row.hook.length}/{HOOK_LIMIT})<input aria-label={`Cover hook ${i + 1}`} style={field} value={row.hook} maxLength={HOOK_LIMIT} placeholder="2 to 4 punchy words (optional)" onChange={e => update(i, { hook: e.target.value.slice(0, HOOK_LIMIT), hookWarning: '' })} /></label>
                   <label>Content ({row.body.length.toLocaleString('en-US')}/30,000)<textarea aria-label={`Content ${i + 1}`} rows={8} maxLength={30000} style={field} value={row.body} onChange={e => update(i, { body: e.target.value })} /></label>
                   <label>References (one URL per line)<textarea aria-label={`References ${i + 1}`} rows={3} style={field} value={row.refs.join('\n')} onChange={e => update(i, { refs: e.target.value.split('\n') })} /></label>
                   {row.titleOptions.length > 0 && <p>Title options: {row.titleOptions.join(' · ')}</p>}

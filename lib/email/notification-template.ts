@@ -30,7 +30,7 @@ export type NotificationEmailInput = {
   version?: number;
   project: { title: string; job: string; due?: string; publish?: string };
   // Every project in a bulk assignment, so the editor gets one email for all of them.
-  batch?: { job: string; title: string }[];
+  batch?: { job: string; title: string; due?: string }[];
   link: string;
   settingsLink: string;
 };
@@ -80,7 +80,7 @@ export function buildNotificationEmail(o: NotificationEmailInput) {
   const c = copyFor(o);
   const tone = TONE[c.tone];
   const first = (o.name || '').trim().split(' ')[0] || 'there';
-  const facts: [string, string][] = o.batch ? o.batch.map((p) => [p.job, p.title]) : [['Job', o.project.job]];
+  const facts: [string, string][] = o.batch ? o.batch.map((p) => [p.job, p.title + (p.due ? ' (due ' + p.due + ')' : '')]) : [['Job', o.project.job]];
   if (c.dueLabel && o.project.due) facts.push([c.dueLabel, o.project.due]);
   if (o.project.publish && !o.batch) facts.push(['Publishing', o.project.publish]);
   const cardTitle = o.batch ? o.batch.length + ' projects' : o.project.title;
