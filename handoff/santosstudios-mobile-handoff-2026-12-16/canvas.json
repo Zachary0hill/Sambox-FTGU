@@ -1,0 +1,224 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Account.dc.html": {
+      "h": 844,
+      "title": "Account (mobile)",
+      "w": 390,
+      "x": 2350,
+      "y": 2488
+    },
+    "ActivityLog.dc.html": {
+      "h": 844,
+      "title": "Activity Log (mobile)",
+      "w": 390,
+      "x": 470,
+      "y": 2488
+    },
+    "Automations.dc.html": {
+      "h": 844,
+      "title": "Automations (mobile)",
+      "w": 390,
+      "x": 0,
+      "y": 2488
+    },
+    "Brand.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Brand (mobile)",
+      "w": 390,
+      "x": 1810,
+      "y": 0
+    },
+    "Clients.dc.html": {
+      "h": 844,
+      "title": "Clients & Sponsors (mobile)",
+      "w": 390,
+      "x": 2350,
+      "y": 1264
+    },
+    "Content.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Content (mobile)",
+      "w": 390,
+      "x": 2750,
+      "y": 0
+    },
+    "DevNotes.dc.html": {
+      "h": 844,
+      "title": "Dev notes (mobile)",
+      "w": 390,
+      "x": 1880,
+      "y": 2488
+    },
+    "Finance.dc.html": {
+      "h": 844,
+      "title": "Finance (mobile)",
+      "w": 390,
+      "x": 2820,
+      "y": 1264
+    },
+    "Ideas.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Ideas & Research (mobile)",
+      "w": 390,
+      "x": 470,
+      "y": 0
+    },
+    "Inbox.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Inbox (mobile)",
+      "w": 390,
+      "x": 2280,
+      "y": 0
+    },
+    "Main.dc.html": {
+      "h": 844,
+      "title": "Daily · AI chat (mobile)",
+      "w": 390,
+      "x": 0,
+      "y": 0
+    },
+    "More.dc.html": {
+      "h": 844,
+      "title": "Menu (More tab) (mobile)",
+      "w": 390,
+      "x": 0,
+      "y": 1264
+    },
+    "Performance.dc.html": {
+      "h": 844,
+      "title": "Performance (mobile)",
+      "w": 390,
+      "x": 470,
+      "y": 1264
+    },
+    "Projects.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "Projects (mobile)",
+      "w": 390,
+      "x": 940,
+      "y": 0
+    },
+    "Roles.dc.html": {
+      "h": 844,
+      "title": "Roles & Permissions (mobile)",
+      "w": 390,
+      "x": 1410,
+      "y": 1264
+    },
+    "Users.dc.html": {
+      "h": 844,
+      "title": "Users (mobile)",
+      "w": 390,
+      "x": 940,
+      "y": 1264
+    },
+    "WhatsNew.dc.html": {
+      "h": 844,
+      "title": "What’s New (mobile)",
+      "w": 390,
+      "x": 940,
+      "y": 2488
+    },
+    "Workload.dc.html": {
+      "h": 844,
+      "title": "Workload (mobile)",
+      "w": 390,
+      "x": 1880,
+      "y": 1264
+    },
+    "Workspace.dc.html": {
+      "h": 844,
+      "title": "Workspace Settings (mobile)",
+      "w": 390,
+      "x": 1410,
+      "y": 2488
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-12-02T05:10:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "noteOrder": [
+    "title",
+    "why",
+    "why2",
+    "row2",
+    "row3"
+  ],
+  "notes": {
+    "row2": {
+      "kind": "title1",
+      "maxW": 3210,
+      "text": "Menu, Performance and Administration",
+      "w": 240,
+      "x": 0,
+      "y": 1004
+    },
+    "row3": {
+      "kind": "title1",
+      "maxW": 2740,
+      "text": "Administration and You",
+      "w": 240,
+      "x": 0,
+      "y": 2228
+    },
+    "title": {
+      "kind": "title1",
+      "maxW": 3140,
+      "text": "SantosStudios dashboard · mobile 390",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "why": {
+      "fill": "gray",
+      "size": 24,
+      "text": "Every frame is a 390×844 viewport; content scrolls under the fixed header and tab bar. Shared shell: 56px header (back arrow to Menu on pages under More), 5-item bottom tab bar (Daily, Projects, Ideas, Inbox, More). More opens the Menu screen listing every section. Same tokens as desktop: Inter body, Montserrat 900 display, #EBEBEB page, #111 ink.",
+      "w": 320,
+      "x": 1410,
+      "y": 0
+    },
+    "why2": {
+      "fill": "gray",
+      "size": 24,
+      "text": "No sideways scrolling anywhere. Filters, stages, brands, categories and section tabs are native dropdowns (44px, 16px text so iOS does not zoom). Short fixed sets (2–4 options) stay as segmented controls. All names, numbers and dates are sample data standing in for live board data.",
+      "w": 320,
+      "x": 1410,
+      "y": 440
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Ideas.dc.html",
+    "Projects.dc.html",
+    "Brand.dc.html",
+    "Inbox.dc.html",
+    "Content.dc.html",
+    "More.dc.html",
+    "Performance.dc.html",
+    "Users.dc.html",
+    "Roles.dc.html",
+    "Workload.dc.html",
+    "Clients.dc.html",
+    "Finance.dc.html",
+    "Automations.dc.html",
+    "ActivityLog.dc.html",
+    "WhatsNew.dc.html",
+    "Workspace.dc.html",
+    "DevNotes.dc.html",
+    "Account.dc.html"
+  ],
+  "pages": [],
+  "title": "SantosStudios Mobile"
+}
