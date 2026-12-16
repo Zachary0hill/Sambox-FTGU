@@ -1,0 +1,76 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-14T20:25:24Z"
+ },
+ "title": "SantosStudios Ideas & Research views",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 1424,
+   "title": "Board",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Grid.dc.html": {
+   "x": 1680,
+   "y": 0,
+   "w": 1600,
+   "h": 1314,
+   "title": "Grid",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Reels.dc.html": {
+   "x": 3360,
+   "y": 0,
+   "w": 1600,
+   "h": 1524,
+   "title": "Reels",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "List.dc.html": {
+   "x": 5040,
+   "y": 0,
+   "w": 1600,
+   "h": 1334,
+   "title": "List",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "IGGrid.dc.html": {
+   "x": 6720,
+   "y": 0,
+   "w": 1600,
+   "h": 1874,
+   "title": "IG Grid",
+   "expand": "fill",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Grid.dc.html",
+  "Reels.dc.html",
+  "List.dc.html",
+  "IGGrid.dc.html"
+ ],
+ "notes": {
+  "views-title": {
+   "x": 0,
+   "y": -300,
+   "text": "Ideas & Research: five views",
+   "kind": "title1",
+   "maxW": 8320
+  }
+ },
+ "designSystems": []
+}

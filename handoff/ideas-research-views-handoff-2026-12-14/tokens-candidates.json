@@ -1,0 +1,403 @@
+{
+  "colors": [
+    {
+      "value": "#4A4A4A",
+      "count": 227
+    },
+    {
+      "value": "#111111",
+      "count": 224
+    },
+    {
+      "value": "#FFFFFF",
+      "count": 199
+    },
+    {
+      "value": "#666666",
+      "count": 142
+    },
+    {
+      "value": "#E6E6E6",
+      "count": 119
+    },
+    {
+      "value": "#F0F0F0",
+      "count": 116
+    },
+    {
+      "value": "#2A2A2A",
+      "count": 59
+    },
+    {
+      "value": "#EEEEEE",
+      "count": 54
+    },
+    {
+      "value": "#F1F1F1",
+      "count": 33
+    },
+    {
+      "value": "#141414",
+      "count": 30
+    },
+    {
+      "value": "#FAFAFA",
+      "count": 24
+    },
+    {
+      "value": "#FF4D94",
+      "count": 20
+    },
+    {
+      "value": "#8A8A8A",
+      "count": 18
+    },
+    {
+      "value": "#F4F4F5",
+      "count": 18
+    },
+    {
+      "value": "rgba(255,255,255,0.2)",
+      "count": 18
+    },
+    {
+      "value": "rgba(10,11,13,0.72)",
+      "count": 18
+    },
+    {
+      "value": "#E8357A",
+      "count": 16
+    },
+    {
+      "value": "#1B7A3E",
+      "count": 14
+    },
+    {
+      "value": "#BDBDBD",
+      "count": 12
+    },
+    {
+      "value": "rgba(255,255,255,0.94)",
+      "count": 12
+    },
+    {
+      "value": "#E6F5EC",
+      "count": 11
+    },
+    {
+      "value": "#1B653B",
+      "count": 11
+    },
+    {
+      "value": "#C8C8C8",
+      "count": 10
+    },
+    {
+      "value": "#6D3FC8",
+      "count": 8
+    },
+    {
+      "value": "#FFF4D9",
+      "count": 7
+    },
+    {
+      "value": "#774F00",
+      "count": 7
+    },
+    {
+      "value": "#0F6B5E",
+      "count": 5
+    },
+    {
+      "value": "#0A4F45",
+      "count": 5
+    },
+    {
+      "value": "#EBEBEB",
+      "count": 5
+    },
+    {
+      "value": "#CFCFCF",
+      "count": 5
+    },
+    {
+      "value": "#F0D9A0",
+      "count": 5
+    },
+    {
+      "value": "rgba(255,255,255,0.18)",
+      "count": 5
+    },
+    {
+      "value": "#ECECEC",
+      "count": 5
+    },
+    {
+      "value": "#5B2A9E",
+      "count": 5
+    },
+    {
+      "value": "#F6F6F6",
+      "count": 5
+    },
+    {
+      "value": "#DADADA",
+      "count": 5
+    },
+    {
+      "value": "#B07A00",
+      "count": 4
+    },
+    {
+      "value": "#F2EBFB",
+      "count": 4
+    },
+    {
+      "value": "#8A5A00",
+      "count": 1
+    },
+    {
+      "value": "#2F5FD0",
+      "count": 1
+    }
+  ],
+  "fontFamilies": [
+    {
+      "value": "inherit",
+      "count": 130
+    },
+    {
+      "value": "Anton, 'Arial Narrow', Impact, sans-serif",
+      "count": 45
+    },
+    {
+      "value": "Inter, system-ui, -apple-system, 'Segoe UI', sans-serif",
+      "count": 34
+    },
+    {
+      "value": "Montserrat, Inter, system-ui, sans-serif",
+      "count": 15
+    }
+  ],
+  "fontSizes": [
+    {
+      "value": "12px",
+      "count": 160
+    },
+    {
+      "value": "13px",
+      "count": 137
+    },
+    {
+      "value": "15px",
+      "count": 106
+    },
+    {
+      "value": "14px",
+      "count": 89
+    },
+    {
+      "value": "11px",
+      "count": 71
+    },
+    {
+      "value": "16px",
+      "count": 11
+    },
+    {
+      "value": "32px",
+      "count": 5
+    },
+    {
+      "value": "40px",
+      "count": 4
+    },
+    {
+      "value": "18px",
+      "count": 1
+    }
+  ],
+  "radii": [
+    {
+      "value": "10px",
+      "count": 155
+    },
+    {
+      "value": "50%",
+      "count": 125
+    },
+    {
+      "value": "7px",
+      "count": 87
+    },
+    {
+      "value": "12px",
+      "count": 46
+    },
+    {
+      "value": "999px",
+      "count": 43
+    },
+    {
+      "value": "8px",
+      "count": 25
+    },
+    {
+      "value": "14px",
+      "count": 22
+    },
+    {
+      "value": "6px",
+      "count": 19
+    },
+    {
+      "value": "2px",
+      "count": 11
+    },
+    {
+      "value": "16px",
+      "count": 8
+    },
+    {
+      "value": "20px",
+      "count": 5
+    },
+    {
+      "value": "5px",
+      "count": 5
+    },
+    {
+      "value": "9px",
+      "count": 5
+    },
+    {
+      "value": "3px",
+      "count": 4
+    }
+  ],
+  "spacing": [
+    {
+      "value": "6px",
+      "count": 173
+    },
+    {
+      "value": "12px",
+      "count": 125
+    },
+    {
+      "value": "0 12px",
+      "count": 125
+    },
+    {
+      "value": "0",
+      "count": 94
+    },
+    {
+      "value": "12px 16px",
+      "count": 84
+    },
+    {
+      "value": "8px",
+      "count": 83
+    },
+    {
+      "value": "0 9px",
+      "count": 61
+    },
+    {
+      "value": "7px",
+      "count": 50
+    },
+    {
+      "value": "10px",
+      "count": 47
+    },
+    {
+      "value": "0 11px",
+      "count": 29
+    },
+    {
+      "value": "4px",
+      "count": 21
+    },
+    {
+      "value": "2px",
+      "count": 21
+    },
+    {
+      "value": "0 16px",
+      "count": 20
+    },
+    {
+      "value": "0 13px",
+      "count": 20
+    },
+    {
+      "value": "0 7px",
+      "count": 18
+    },
+    {
+      "value": "3px",
+      "count": 16
+    },
+    {
+      "value": "0 8cqw",
+      "count": 15
+    },
+    {
+      "value": "0 10px",
+      "count": 13
+    },
+    {
+      "value": "0 7cqw 6cqw",
+      "count": 12
+    },
+    {
+      "value": "12px 0 12px 16px",
+      "count": 12
+    },
+    {
+      "value": "5px",
+      "count": 11
+    },
+    {
+      "value": "2px 10px",
+      "count": 11
+    },
+    {
+      "value": "0 8px 0 7px",
+      "count": 11
+    },
+    {
+      "value": "14px",
+      "count": 11
+    },
+    {
+      "value": "0 14px",
+      "count": 10
+    },
+    {
+      "value": "8px 12px",
+      "count": 6
+    },
+    {
+      "value": "0 8cqw 9cqw",
+      "count": 6
+    },
+    {
+      "value": "0 5cqw 3.5cqw",
+      "count": 6
+    },
+    {
+      "value": "0 9cqw 14cqw",
+      "count": 6
+    },
+    {
+      "value": "16px 12px",
+      "count": 5
+    }
+  ],
+  "googleFonts": [
+    "https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&family=Montserrat:wght@900&display=swap"
+  ]
+}

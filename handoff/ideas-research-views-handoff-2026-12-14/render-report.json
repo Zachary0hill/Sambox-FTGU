@@ -1,0 +1,73 @@
+{
+  "project": "/home/claude/handoff-ideas-views/project-fixed",
+  "title": "SantosStudios Ideas & Research views",
+  "artboards": [
+    {
+      "file": "Main.dc.html",
+      "name": "Main",
+      "title": "Ideas &amp; Research, Board view",
+      "w": 1600,
+      "h": 1424,
+      "fluid": true,
+      "html": "html/Main.html",
+      "png": "screenshots/Main.png",
+      "imports": [],
+      "warnings": [],
+      "tweaks": []
+    },
+    {
+      "file": "Grid.dc.html",
+      "name": "Grid",
+      "title": "Ideas &amp; Research, Grid view",
+      "w": 1600,
+      "h": 1314,
+      "fluid": true,
+      "html": "html/Grid.html",
+      "png": "screenshots/Grid.png",
+      "imports": [],
+      "warnings": [],
+      "tweaks": []
+    },
+    {
+      "file": "Reels.dc.html",
+      "name": "Reels",
+      "title": "Ideas &amp; Research, Reels view",
+      "w": 1600,
+      "h": 1524,
+      "fluid": true,
+      "html": "html/Reels.html",
+      "png": "screenshots/Reels.png",
+      "imports": [],
+      "warnings": [],
+      "tweaks": []
+    },
+    {
+      "file": "List.dc.html",
+      "name": "List",
+      "title": "Ideas &amp; Research, List view",
+      "w": 1600,
+      "h": 1334,
+      "fluid": true,
+      "html": "html/List.html",
+      "png": "screenshots/List.png",
+      "imports": [],
+      "warnings": [],
+      "tweaks": []
+    },
+    {
+      "file": "IGGrid.dc.html",
+      "name": "IGGrid",
+      "title": "Ideas &amp; Research, IG Grid view",
+      "w": 1600,
+      "h": 1874,
+      "fluid": true,
+      "html": "html/IGGrid.html",
+      "png": "screenshots/IGGrid.png",
+      "imports": [],
+      "warnings": [],
+      "tweaks": [
+        "tileRatio"
+      ]
+    }
+  ]
+}
