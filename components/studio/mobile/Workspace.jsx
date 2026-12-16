@@ -49,12 +49,8 @@ export default function Workspace({ V }) {
 
   return (
     <MobileShell V={V} back title="Workspace" sub="Workspace settings"
-      toolbar={(
-        <div className="m-tb-row">
-          <Select label="Section" value={tab} onChange={(v) => tabs[Number(v)].pick()} options={tabs.map((t, i) => ({ value: String(i), label: t.label }))} />
-          <button type="button" className="m-btn m-btn-fill m-ws-save" disabled={!canSave} onClick={save}><Icon d={ICON.check} sw={2.2} />Save</button>
-        </div>
-      )}>
+      actions={<button type="button" className="m-btn m-btn-fill" disabled={!canSave} onClick={save}><Icon d={ICON.check} size={16} sw={2.2} />Save</button>}
+      toolbar={<Select label="Section" value={tab} onChange={(v) => tabs[Number(v)].pick()} options={tabs.map((t, i) => ({ value: String(i), label: t.label }))} />}>
       {a.wsGeneral ? (
         <>
           <section className="m-section" aria-labelledby="m-ws-gen">

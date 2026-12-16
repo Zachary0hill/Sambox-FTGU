@@ -186,12 +186,12 @@ function AdminClients({ V }) {
   return (
     <>
       <MobileShell V={V} back title={TITLE} sub={SUB}
-        actions={<Select label="Account type" style={{ flex: '0 0 160px', width: 160 }} value={tabOn} onChange={(i) => { tabs[Number(i)].pick(); set({ mClientsN: PAGE }); }}
-          options={tabs.map((t, i) => ({ value: String(i), label: i ? t.label : 'All accounts' }))} />}
+        actions={V.ap.hasPrimary ? <button type="button" className="m-btn m-btn-fill" aria-label={V.ap.primary} aria-haspopup="dialog" onClick={V.ap.primaryPick}><Icon d={ICON.plus} size={16} sw={2.2} />Add</button> : null}
         toolbar={
           <div className="m-tb-row">
             <SearchField label="Search accounts" value={s.acctQ || ''} onChange={(q) => { adm.onAcctSearch({ target: { value: q } }); set({ mClientsN: PAGE }); }} />
-            {V.ap.hasPrimary ? <button type="button" className="m-btn m-btn-fill" aria-label={V.ap.primary} aria-haspopup="dialog" onClick={V.ap.primaryPick}><Icon d={ICON.plus} size={16} sw={2.2} />Add</button> : null}
+            <Select label="Account type" style={{ flex: '0 0 152px', width: 152 }} value={tabOn} onChange={(i) => { tabs[Number(i)].pick(); set({ mClientsN: PAGE }); }}
+              options={tabs.map((t, i) => ({ value: String(i), label: i ? t.label : 'All accounts' }))} />
           </div>
         }>
         {adm.mailWarn ? <p role="status" className="m-cl-warn">{adm.mailWarn}</p> : null}
@@ -253,12 +253,12 @@ function ManagerClients({ V, mc }) {
   return (
     <>
       <MobileShell V={V} back title={TITLE} sub={SUB}
-        actions={<Select label="Account type" style={{ flex: '0 0 160px', width: 160 }} value={type} onChange={(v) => set({ mClientsType: v, mClientsN: PAGE })}
-          options={[{ value: '', label: 'All accounts' }, { value: 'client', label: 'Clients' }, { value: 'sponsor', label: 'Sponsors' }]} />}
+        actions={canCreate ? <button type="button" className="m-btn m-btn-fill" aria-label="Add account" aria-haspopup="dialog" onClick={() => set({ mSheet: 'cl:add', mClientsErr: '' })}><Icon d={ICON.plus} size={16} sw={2.2} />Add</button> : null}
         toolbar={
           <div className="m-tb-row">
             <SearchField label="Search accounts" value={s.mClientsQ || ''} onChange={(v) => set({ mClientsQ: v, mClientsN: PAGE })} />
-            {canCreate ? <button type="button" className="m-btn m-btn-fill" aria-label="Add account" aria-haspopup="dialog" onClick={() => set({ mSheet: 'cl:add', mClientsErr: '' })}><Icon d={ICON.plus} size={16} sw={2.2} />Add</button> : null}
+            <Select label="Account type" style={{ flex: '0 0 152px', width: 152 }} value={type} onChange={(v) => set({ mClientsType: v, mClientsN: PAGE })}
+              options={[{ value: '', label: 'All accounts' }, { value: 'client', label: 'Clients' }, { value: 'sponsor', label: 'Sponsors' }]} />
           </div>
         }>
         <section className="m-section" aria-labelledby="m-cl-accounts">

@@ -82,7 +82,7 @@ export default function Inbox({ V }) {
   const markAll = kind === 'msg' ? ib.msg.markAll : ib.markAll;
   const filtered = filterOn !== '0';
   return (
-    <MobileShell V={V} title="Inbox" sub={ib.unread ? ib.unread + ' unread' : 'All caught up'}
+    <MobileShell V={V} title="Inbox" gap="20" sub={ib.unread ? ib.unread + ' unread' : 'All caught up'}
       actions={<button type="button" className="m-btn m-btn-line" disabled={!unread} onClick={markAll}><Icon d={CHECKS} />Mark read</button>}
       toolbar={<>
         <Segmented label="Inbox sections" options={tabs} value={tabOn} onChange={(id) => { ib.modes[Number(id)].pick(); set({ mInboxN: PAGE }); }} />
