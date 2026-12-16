@@ -128,7 +128,7 @@ export function HistoricalHandoffs({ load, archive }) {
   }
   const chosen = Object.keys(selected).length;
   return <>
-    <button type="button" className="idea-archive-project" onClick={() => {setOpen(true); setNotice(''); refresh();}}>Review historical handoffs</button>
+    <button type="button" id="idea-handoffs-open" className="idea-archive-project" onClick={() => {setOpen(true); setNotice(''); refresh();}}>Review historical handoffs</button>
     {open && <Dialog title="Historical handoff review" busy={busy} close={() => setOpen(false)}>
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error} <button type="button" onClick={refresh} disabled={busy}>Refresh review</button></p>}

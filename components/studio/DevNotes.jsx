@@ -14,6 +14,9 @@ import NextImage from 'next/image';
 /* eslint-disable react-hooks/exhaustive-deps, react-hooks/set-state-in-effect */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { css } from '@/lib/studio/css';
+// Below 768px the dock fills the screen as a page (the phone Menu opens it). Phone styles: ./mobile/admin-b.css.
+import { usePhone } from './mobile/usePhone';
+import './mobile/admin-b.css';
 
 const CATS = {
   idea: { label: 'Idea', soft: 'var(--amber-soft)', ink: 'var(--amber-ink)', dot: '#E0A526', placeholder: 'Jot down an idea or new tool…' },
@@ -78,6 +81,9 @@ async function prepImage(file) {
 }
 const extOf = (type) => ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif' }[type] || 'png');
 const shotsOf = (n) => (Array.isArray(n.attachments) ? n.attachments : []);
+// Phone card: "Nov 30" and the section a note was logged on ("/admin/workload?x" reads "Workload").
+const dayOf = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+const pageOf = (path) => { const seg = String(path || '').split(/[?#]/)[0].split('/').filter(Boolean).pop() || 'Home'; return seg.charAt(0).toUpperCase() + seg.slice(1).replace(/-/g, ' '); };
 
 const P = (d, extra) => <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={css(extra)}><path d={d} /></svg>;
 const I = {
@@ -94,6 +100,9 @@ const I = {
   image: 'M3 5a2 2 0 012-2h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2zM8.5 10a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM21 15l-5-5L5 21',
   left: 'M15 18l-6-6 6-6',
   right: 'M9 18l6-6-6-6',
+  down: 'M6 9l6 6 6-6',
+  plus: 'M12 5v14M5 12h14',
+  tick: 'M20 6L9 17l-5-5',
 };
 const CAT_ICON = { idea: I.bulb, enhancement: I.sparkle, bug: I.bug };
 
@@ -293,6 +302,8 @@ function DevNotesCard({ sb, me, workspaceId, admin, onClose, people, projects, s
   const [dragOver, setDragOver] = useState(false);
   const [lightbox, setLightbox] = useState(null); // { noteId, index }
   const [roomy, setRoomy] = useState(false); // the text outgrew one line, so the controls drop to their own row
+  const phone = usePhone();
+  const [composing, setComposing] = useState(false); // phone: the composer shows after New note
   const cardRef = useRef(null);
   const inputRef = useRef(null);
   const fileRef = useRef(null);
@@ -301,7 +312,20 @@ function DevNotesCard({ sb, me, workspaceId, admin, onClose, people, projects, s
   const { dragging, handleProps, gripKeyDown } = useDrag(cardRef);
 
   useEffect(() => { const saved = readJson(CAT_KEY); if (CATS[saved]) setCat(saved); }, []);
-  useEffect(() => { if (inputRef.current) inputRef.current.focus(); }, []);
+  // On a phone the keyboard stays down until New note is pressed.
+  useEffect(() => { if (inputRef.current && !phone) inputRef.current.focus(); }, []);
+  useEffect(() => { if (composing && inputRef.current) inputRef.current.focus(); }, [composing]);
+  // Phone page: it stops above the tab bar, and a tap on the tab bar (the only thing left outside it) closes it.
+  useLayoutEffect(() => {
+    const bar = phone ? document.querySelector('.m-tabbar') : null;
+    if (cardRef.current) cardRef.current.style.setProperty('--m-dn-bottom', (bar ? bar.offsetHeight : 0) + 'px');
+  }, [phone]);
+  useEffect(() => {
+    if (!phone) return undefined;
+    const onTap = (e) => { if (e.target instanceof Element && !e.target.closest('[data-dev-notes]')) onClose(); };
+    document.addEventListener('click', onTap, true);
+    return () => document.removeEventListener('click', onTap, true);
+  }, [phone, onClose]);
   useEffect(() => () => { pending.forEach((p) => URL.revokeObjectURL(p.url)); }, []);
 
   // Composer height follows the text. Going roomy is sticky until the text is cleared: the wider textarea could fit
@@ -315,7 +339,7 @@ function DevNotesCard({ sb, me, workspaceId, admin, onClose, people, projects, s
     el.style.overflowY = h > INPUT_MAX_H ? 'auto' : 'hidden';
     if (!value) setRoomy(false);
     else if (h > LINE_H * 1.5) setRoomy(true);
-  }, [value, roomy]);
+  }, [value, roomy, composing]);
 
   const flash = (msg) => { setActionError(msg); window.setTimeout(() => setActionError((c) => (c === msg ? '' : c)), 3500); };
   const unfade = (id) => setFading((c) => { const s = new Set(c); s.delete(id); return s; });
@@ -521,7 +545,7 @@ function DevNotesCard({ sb, me, workspaceId, admin, onClose, people, projects, s
   return (
     <div data-dev-notes="" style={css('position: fixed; inset: 0; z-index: 90; pointer-events: none;')}>
       <div ref={cardRef} className="fb-devnotes" style={css('position: absolute; left: 0; top: 0; width: ' + WIDTH + 'px; max-width: calc(100vw - ' + MARGIN * 2 + 'px); pointer-events: auto;')}>
-        <div role="dialog" aria-label="Dev notes" className="fb-float" onPaste={onPaste} onDragEnter={onDragEnter} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}
+        <div role="dialog" aria-label="Dev notes" className="fb-float" data-m-compose={composing ? '' : undefined} onPaste={onPaste} onDragEnter={onDragEnter} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}
           style={css('position: relative; display: flex; flex-direction: column; max-height: min(80vh, 720px); border: 1px solid ' + (dragOver ? meta.dot : 'var(--line-4)') + '; border-radius: 18px; background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,0.06), 0 24px 64px rgba(0,0,0,0.22); overflow: hidden; font-family: var(--font-main);')}>
           {dragOver ? (
             <div aria-hidden="true" style={css('position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border-radius: 18px; background: color-mix(in srgb, var(--surface) 86%, transparent); backdrop-filter: blur(2px); pointer-events: none;')}>
@@ -531,18 +555,40 @@ function DevNotesCard({ sb, me, workspaceId, admin, onClose, people, projects, s
             </div>
           ) : null}
           {/* Header: the whole strip is the drag handle; buttons opt out. */}
-          <div {...handleProps} title="Drag to move · double-click to re-centre" style={css('display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 8px; border-bottom: 1px solid var(--line-3); cursor: grab; user-select: none; touch-action: none; background: var(--surface-2);')}>
-            <span role="button" tabIndex={0} onKeyDown={gripKeyDown} aria-label="Move Dev Notes. Arrow keys nudge, Shift for larger steps, double-click re-centres." style={css('display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 24px; border-radius: 6px; color: var(--faint);')}>
+          <div {...(phone ? null : handleProps)} className="m-dn-hd" title={phone ? undefined : 'Drag to move · double-click to re-centre'} style={css('display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 8px; border-bottom: 1px solid var(--line-3); cursor: grab; user-select: none; touch-action: none; background: var(--surface-2);')}>
+            {phone ? <button type="button" className="m-dn-back" aria-label="Back to menu" onClick={onClose}>{P(I.left)}</button> : null}
+            <span role="button" tabIndex={0} className="m-dn-desk" onKeyDown={gripKeyDown} aria-label="Move Dev Notes. Arrow keys nudge, Shift for larger steps, double-click re-centres." style={css('display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 24px; border-radius: 6px; color: var(--faint);')}>
               <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="5" r="1.8" /><circle cx="15" cy="5" r="1.8" /><circle cx="9" cy="12" r="1.8" /><circle cx="15" cy="12" r="1.8" /><circle cx="9" cy="19" r="1.8" /><circle cx="15" cy="19" r="1.8" /></svg>
             </span>
-            <span style={css('display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; flex: none; border-radius: 10px; background: var(--inv); color: var(--inv-ink);')}>{P(I.terminal)}</span>
+            <span className="m-dn-desk" style={css('display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; flex: none; border-radius: 10px; background: var(--inv); color: var(--inv-ink);')}>{P(I.terminal)}</span>
             <div style={css('flex: 1; min-width: 0;')}>
-              <h2 style={css('margin: 0; font-size: 14px; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;')}>Dev Notes</h2>
-              <p style={css('margin: 0; font-size: 11px; line-height: 1.3; color: var(--muted);')}>{openCount === 0 ? 'All clear' : openCount + ' open'}</p>
+              <h2 style={css('margin: 0; font-size: 14px; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;')}>{phone ? 'Dev notes' : 'Dev Notes'}</h2>
+              <p style={css('margin: 0; font-size: 11px; line-height: 1.3; color: var(--muted);')}>{phone ? 'Requests and decisions for the build' : openCount === 0 ? 'All clear' : openCount + ' open'}</p>
             </div>
-            {!decisions && <button type="button" className="fb-ni" onClick={() => setShowDone((v) => { if (!v) fetchNotes(true); return !v; })} style={css('min-height: 32px; padding: 0 10px; border: 0; border-radius: 8px; font-size: 11.5px; font-weight: 600; cursor: pointer; ' + (showDone ? 'background: var(--chip); color: var(--ink);' : 'background: transparent; color: var(--muted);'))}>{showDone ? 'Hide done' : 'Show done'}</button>}
-            <button type="button" className="fb-ni" aria-label="Close dev notes" onClick={onClose} style={css(iconBtn)}>{P(I.close)}</button>
+            {!decisions && <button type="button" className="fb-ni m-dn-desk" onClick={() => setShowDone((v) => { if (!v) fetchNotes(true); return !v; })} style={css('min-height: 32px; padding: 0 10px; border: 0; border-radius: 8px; font-size: 11.5px; font-weight: 600; cursor: pointer; ' + (showDone ? 'background: var(--chip); color: var(--ink);' : 'background: transparent; color: var(--muted);'))}>{showDone ? 'Hide done' : 'Show done'}</button>}
+            <button type="button" className="fb-ni m-dn-desk" aria-label="Close dev notes" onClick={onClose} style={css(iconBtn)}>{P(I.close)}</button>
+            {phone ? <button type="button" className="m-dn-btn m-dn-new" data-fill="" aria-expanded={composing && !decisions} onClick={() => { if (decisions) { setDecisions(false); setComposing(true); } else setComposing((v) => !v); }}>{P(I.plus)}New note</button> : null}
           </div>
+          {phone ? (
+            <div className="m-dn-tb">
+              <label className="m-dn-select">
+                <span className="m-vh">Status</span>
+                <select value={showDone ? 'all' : 'open'} disabled={decisions} onChange={(e) => { const all = e.target.value === 'all'; if (all) fetchNotes(true); setShowDone(all); }}>
+                  <option value="open">{'Open' + (openCount ? ' · ' + openCount : '')}</option>
+                  <option value="all">Open and done</option>
+                </select>
+                <span aria-hidden="true">{P(I.down)}</span>
+              </label>
+              <label className="m-dn-select">
+                <span className="m-vh">View</span>
+                <select value={decisions ? 'decisions' : 'notes'} onChange={(e) => { const d = e.target.value === 'decisions'; setDecisions(d); if (d) fetchNotes(true); }}>
+                  <option value="notes">Notes</option>
+                  <option value="decisions">Decision inbox</option>
+                </select>
+                <span aria-hidden="true">{P(I.down)}</span>
+              </label>
+            </div>
+          ) : null}
 
           <div className="fb-dev-modes" role="group" aria-label="Dev Notes view">
             <button type="button" aria-pressed={!decisions} onClick={() => setDecisions(false)}>Notes</button>
@@ -552,7 +598,7 @@ function DevNotesCard({ sb, me, workspaceId, admin, onClose, people, projects, s
             ? <p role="alert">Could not load original notes. {loadError} <button type="button" onClick={() => fetchNotes(false)}>Retry</button></p>
             : <DevDecisionInbox {...{sb, workspaceId, notes, people, projects, sections, me, admin}} />) : <>
           {/* Category chips */}
-          <div style={css('display: flex; align-items: center; gap: 6px; padding: 12px 12px 6px;')}>
+          <div className="m-dn-cats" style={css('display: flex; align-items: center; gap: 6px; padding: 12px 12px 6px;')}>
             {CAT_ORDER.map((c) => (
               <button key={c} type="button" aria-pressed={cat === c} onClick={() => pickCat(c)} style={css(chipStyle(cat === c, CATS[c]))}>
                 {P(CAT_ICON[c], 'width: 12px; height: 12px')}{CATS[c].label}
@@ -561,7 +607,7 @@ function DevNotesCard({ sb, me, workspaceId, admin, onClose, people, projects, s
           </div>
 
           {/* Quick add */}
-          <form onSubmit={(e) => { e.preventDefault(); add(); }} style={css('margin: 0 12px 8px; display: flex; flex-direction: column; box-sizing: border-box; border: 1px solid ' + (value || pending.length ? meta.dot + '99' : 'var(--border)') + '; border-radius: 12px; background: var(--surface-2);')}>
+          <form className="m-dn-form" onSubmit={(e) => { e.preventDefault(); add(); }} style={css('margin: 0 12px 8px; display: flex; flex-direction: column; box-sizing: border-box; border: 1px solid ' + (value || pending.length ? meta.dot + '99' : 'var(--border)') + '; border-radius: 12px; background: var(--surface-2);')}>
             <div style={css('display: flex; flex-wrap: wrap; align-items: ' + (roomy ? 'flex-start' : 'center') + '; column-gap: 10px; row-gap: 6px; min-height: 42px; padding: ' + (roomy ? '11px 6px 6px 12px' : '0 6px 0 12px') + ';')}>
               <span aria-hidden="true" style={css('width: 8px; height: 8px; flex: none; border-radius: 999px; background: ' + meta.dot + ';' + (roomy ? ' margin-top: 5px;' : ''))} />
               <textarea ref={inputRef} rows={1} value={value} maxLength={MAX_CHARS} aria-label="Log a dev note" placeholder={pending.length ? 'Add a caption (optional)…' : meta.placeholder} autoComplete="off"
@@ -596,10 +642,10 @@ function DevNotesCard({ sb, me, workspaceId, admin, onClose, people, projects, s
             ) : null}
           </form>
 
-          {actionError ? <p role="alert" style={css('margin: 0 12px 8px; padding: 6px 10px; border-radius: 8px; background: var(--red-soft); color: var(--red-ink); font-size: 12px; font-weight: 600;')}>{actionError}</p> : null}
+          {actionError ? <p role="alert" className="m-dn-flash" style={css('margin: 0 12px 8px; padding: 6px 10px; border-radius: 8px; background: var(--red-soft); color: var(--red-ink); font-size: 12px; font-weight: 600;')}>{actionError}</p> : null}
 
           {/* List */}
-          <div style={css('flex: 1; min-height: 120px; overflow-y: auto; padding: 0 12px 12px; display: flex; flex-direction: column; gap: 6px;')}>
+          <div className="m-dn-list" style={css('flex: 1; min-height: 120px; overflow-y: auto; padding: 0 12px 12px; display: flex; flex-direction: column; gap: 6px;')}>
             {loading ? (
               <p role="status" style={css('margin: 0; padding: 36px 0; text-align: center; font-size: 12.5px; color: var(--muted);')}>Loading…</p>
             ) : loadError ? (
@@ -653,6 +699,33 @@ function DevNotesCard({ sb, me, workspaceId, admin, onClose, people, projects, s
                       </div>
                     </div>
                   </div>
+                  {phone ? (
+                    <div className="m-dn-note">
+                      <div className="m-dn-top">
+                        <span className="m-dn-avatar" aria-hidden="true">{(author || '?').slice(0, 1).toUpperCase()}</span>
+                        <span className="m-dn-who">{author || 'Unknown'} <span>· {dayOf(n.created_at)}</span></span>
+                        <span className="m-dn-pill" data-done={n.is_resolved ? '' : undefined}>{n.is_resolved ? 'Resolved' : 'Open'}</span>
+                      </div>
+                      <div className="m-dn-body"><NoteText text={n.content} resolved={n.is_resolved} /></div>
+                      {shotsOf(n).length ? (
+                        <div className="m-dn-shots">
+                          {shotsOf(n).map((a, i) => (
+                            <button key={a.path} type="button" aria-label={'Open screenshot ' + (i + 1) + ' of ' + shotsOf(n).length} onClick={() => setLightbox({ noteId: n.id, index: i })}>
+                              {urls[a.path] ? <NextImage unoptimized src={urls[a.path]} alt="" width={a.w} height={a.h} loading="lazy" /> : P(I.image)}
+                            </button>
+                          ))}
+                        </div>
+                      ) : null}
+                      <div className="m-dn-foot">
+                        {admin ? <button type="button" className="m-dn-btn" onClick={() => resolve(n)}>{P(I.tick)}{n.is_resolved ? 'Reopen' : 'Resolve'}</button> : null}
+                        {canEdit(n)
+                          ? <button type="button" className="m-dn-cat" aria-label={c.label + ' category, tap to change'} onClick={() => cycleCat(n)}><i aria-hidden="true" style={{ background: c.dot }} />{c.label}</button>
+                          : <span className="m-dn-cat"><i aria-hidden="true" style={{ background: c.dot }} />{c.label}</span>}
+                        {canEdit(n) ? <button type="button" className="m-dn-btn" data-danger="" aria-label="Delete note" onClick={() => remove(n.id)}>{P(I.trash)}</button> : null}
+                        {n.page_path ? <span className="m-dn-page" title={n.page_path}>Page: {pageOf(n.page_path)}</span> : null}
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
               );
             })}

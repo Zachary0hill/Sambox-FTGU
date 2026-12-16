@@ -25,12 +25,9 @@ import { makeActions } from '@/lib/studio/actions';
 import { computeVals } from '@/lib/studio/vals';
 import { UI_ROLE, first } from '@/lib/studio/model';
 import { css } from '@/lib/studio/css';
+import { NAV_PATH } from '@/lib/studio/nav-paths';
+import { usePhone } from './mobile/usePhone';
 
-const NAV_PATH = {
-  daily: '/daily', projects: '/projects', ideas: '/ideas', brand: '/brand', alerts: '/inbox', content: '/content', perf: '/performance', settings: '/settings',
-  team: '/admin/users', roles: '/admin/roles', pm: '/admin/workload', clients: '/admin/clients', finance: '/admin/finance',
-  auto: '/admin/automations', logs: '/admin/logs', updates: '/admin/updates', workspace: '/admin/workspace',
-};
 const PATH_NAV = Object.fromEntries(Object.entries(NAV_PATH).map(([k, v]) => [v, k]));
 const ACCT_KEY = 'ftgu.account';
 
@@ -94,7 +91,9 @@ export default function Studio({ initialPath, initialProject }) {
   const loading = useRef(false);
   const again = useRef(false);
   const subscription = useRef(null);
-  const section = workspaceSection(s?.flowOpen ? 'auto' : s?.nav || navFromPath(initialPath || '/'));
+  const navNow = s?.flowOpen ? 'auto' : s?.nav || navFromPath(initialPath || '/');
+  // The phone Menu is a list of links: it reads nothing of its own, so it keeps whichever section is already loaded.
+  const section = navNow === 'menu' && D?.loadedSection ? D.loadedSection : workspaceSection(navNow);
   const sectionRef = useRef(section);
   sectionRef.current = section;
 
@@ -335,6 +334,9 @@ export default function Studio({ initialPath, initialProject }) {
 
   // Page shortcuts (Ideas & Research: Esc, Cmd/Ctrl+Enter, Cmd/Ctrl+S). The handler comes from the latest render and
   // returns true when it used the key. Capture phase. N is never claimed here: it belongs to the Dev Notes dock.
+  // Phone layout below 768px (components/studio/mobile). The Menu screen (/menu) only exists there; on a wider
+  // screen that section falls back to the Projects board.
+  const phone = usePhone();
   const hotkey = useRef(null);
   useEffect(() => {
     const onKey = (e) => { if (hotkey.current && hotkey.current(e)) e.stopPropagation(); };
@@ -391,6 +393,9 @@ export default function Studio({ initialPath, initialProject }) {
 
   const V = computeVals({ s, set, D: s.nav === 'logs' ? { ...D, history } : D, A, me, now: new Date() });
   hotkey.current = V.ids && V.ids.hotkey;
+  // The phone screens read section state and actions directly (components/studio/mobile).
+  V.phone = phone;
+  V.m = { s, set, D, A, me };
   // Dev Notes dock (press N, or Dev notes in the sidebar) for every team role. Super Admins share the whole backlog;
   // managers, editors and designers see and manage only their own open notes (RLS: 20261112000100_dev_notes_team).
   // Rendered inside the board root so it picks up the theme tokens.

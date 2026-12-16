@@ -1,0 +1,118 @@
+{
+  "name": "ideas-research-views-handoff-2026-12-14",
+  "created": "2026-12-14T14:38:53",
+  "counts": {
+    "source": 5,
+    "html": 6,
+    "screenshots": 5
+  },
+  "missing": [],
+  "layout": "<slug>-handoff-<date>/\n  START-HERE.md            read first: what this is, read order, first build phase\n  HANDOFF.md               the build spec\n  MANIFEST.json            every file with size and sha256\n  canvas.json              artboard frames, order, notes\n  render-report.json       per-artboard size, warnings, tweak props\n  tokens-candidates.json   colors, fonts, sizes, radii tallied from the artboards\n  screenshots/*.png        one per artboard, at frame size\n  html/*.html              static HTML per artboard, no canvas runtime\n  source/*.dc.html         original artboard sources\n  spec/                    original spec markdown, when supplied",
+  "files": [
+    {
+      "path": "HANDOFF.md",
+      "bytes": 31053,
+      "sha256": "059a061ccd173c837f2223da164821aa4140ac49e77d7c802d29a3ce9bbe3654"
+    },
+    {
+      "path": "START-HERE.md",
+      "bytes": 3322,
+      "sha256": "95df4bea4134397398677bedb45b8bf27d57eacf69ded936492e22476a0d2b77"
+    },
+    {
+      "path": "canvas.json",
+      "bytes": 1197,
+      "sha256": "299d2acbf496ffabb918552df66d7cdf8a1b9fcd8153a053426beedce74e77bc"
+    },
+    {
+      "path": "render-report.json",
+      "bytes": 1686,
+      "sha256": "f0c4bceb3db5e54f2ab7c28ab50fe2e6926da9a3cee0f7cba0847bd5a7bf5360"
+    },
+    {
+      "path": "tokens-candidates.json",
+      "bytes": 5849,
+      "sha256": "650e44c811d5b6ade6a7b58767905724b3a889b189bce35f472740349987a077"
+    },
+    {
+      "path": "html/Grid.html",
+      "bytes": 61853,
+      "sha256": "c9e1547a979eaf55ea20bdf091d0465c4491ee104812e1cd0aef70cee94a10bc"
+    },
+    {
+      "path": "html/IGGrid.html",
+      "bytes": 49207,
+      "sha256": "efa63ea1cf6ead5745feda4196804bc367175d1edfb67709b7d9a421ad2c5c15"
+    },
+    {
+      "path": "html/List.html",
+      "bytes": 74075,
+      "sha256": "e87cadc30a69994aa30a73ce2377700d8b4dfa58fb6d4bfc9a2dfdd16ea94f78"
+    },
+    {
+      "path": "html/Main.html",
+      "bytes": 65057,
+      "sha256": "d7e5001c802ca9e12bae22eefa9c71970b4cd985a3929e0e365e6b2d8641ddce"
+    },
+    {
+      "path": "html/Reels.html",
+      "bytes": 64593,
+      "sha256": "f9a17cbef7ba1d2a11646eaf57f239adbf48dc97943f72bc428d8db9b41dc59b"
+    },
+    {
+      "path": "html/ftgu-logo.png",
+      "bytes": 8224,
+      "sha256": "c13de92b7c3a7c387c8a4109707d38980f1b247727aa2c8ab03951c37e5dfcc0"
+    },
+    {
+      "path": "screenshots/Grid.png",
+      "bytes": 286958,
+      "sha256": "137e0fd5efc11ed0a27aac17114f0456f1bbc2aed4ecee2d0c0a6207bbae21e1"
+    },
+    {
+      "path": "screenshots/IGGrid.png",
+      "bytes": 246999,
+      "sha256": "b4c6c86c511c6b7543cf9796703434cfd6abf2a8234f27af614c35defe75e371"
+    },
+    {
+      "path": "screenshots/List.png",
+      "bytes": 273834,
+      "sha256": "86db32806856be64cf73bac0a2ccb1184daba45d908235feba191d74f9327ba9"
+    },
+    {
+      "path": "screenshots/Main.png",
+      "bytes": 306519,
+      "sha256": "6867f57ac4a2d7dd98162895b253b88ff4117d616edebdd81eb831c0f772dce2"
+    },
+    {
+      "path": "screenshots/Reels.png",
+      "bytes": 287330,
+      "sha256": "fdc7c4d54464babcd5bd281deaa8f36c4fb73f41f04fd0400f2b6b6b823dbe12"
+    },
+    {
+      "path": "source/Grid.dc.html",
+      "bytes": 61962,
+      "sha256": "a5272515784cd0707eae7cb9303294f3d1b3bacef66dbe2d675c2e6c47b3a232"
+    },
+    {
+      "path": "source/IGGrid.dc.html",
+      "bytes": 49486,
+      "sha256": "52f229061e19c97849de910bfa79494bb8f459bf545490b867265d080646d846"
+    },
+    {
+      "path": "source/List.dc.html",
+      "bytes": 74184,
+      "sha256": "a02baa7f9676e8e705670a6566e39d7b8438f3b44fa8e8ce7baba4e182ec7263"
+    },
+    {
+      "path": "source/Main.dc.html",
+      "bytes": 65166,
+      "sha256": "15645537c4f4143dfc49e19e0c57b3641ec5a1cb0417e8bfc06dbd54a4e7f997"
+    },
+    {
+      "path": "source/Reels.dc.html",
+      "bytes": 64701,
+      "sha256": "9c4be5521082e0150deefe8819b2be849cd12b240164d2609fe5d1540b3bb13f"
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "web", "runtimeExecutable": "pnpm", "runtimeArgs": ["dev", "--port", "3100"], "port": 3100 }
+    { "name": "web", "runtimeExecutable": "pnpm", "runtimeArgs": ["dev", "--port", "3100"], "port": 3100 },
+    { "name": "web-node", "runtimeExecutable": "node", "runtimeArgs": ["node_modules/next/dist/bin/next", "dev", "--port", "3100"], "port": 3100 }
   ]
 }

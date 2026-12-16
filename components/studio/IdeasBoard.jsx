@@ -3,7 +3,8 @@
 // Built from handoff/ideas-research-handoff-2026-11-19 (HANDOFF.md, screenshots/State-Board-1440.png, MainCompact.png).
 // Values come from lib/studio/vals-ideas.js (V.ids.tb, V.ids.board, V.ids.sel); hover, focus and narrow-screen rules
 // live in the .ir-* block of app/globals.css.
-import { ArchiveProjectLink } from './IdeaHandoffs';
+// The view switch and the two-row toolbar follow handoff/ideas-research-views-handoff-2026-12-14 (§ LayoutSwitch, IdeasToolbar).
+import { ArchiveProjectLink, HistoricalHandoffs } from './IdeaHandoffs';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { css } from '@/lib/studio/css';
 import FocusDialog from './FocusDialog';
@@ -18,6 +19,8 @@ const I = {
   grid: 'M2.5 2.5h4.5v4.5H2.5zM9 2.5h4.5v4.5H9zM2.5 9h4.5v4.5H2.5zM9 9h4.5v4.5H9z',
   board: 'M2.5 2.5h3v11h-3zM6.5 2.5h3v7h-3zM10.5 2.5h3v9h-3z',
   list: 'M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01',
+  reels: 'M6 2h4a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 10 14H6a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 6 2z',
+  ig: 'M3.5 2.5h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zM2.5 6.2h11M2.5 9.8h11M6.2 2.5v11M9.8 2.5v11',
   image: 'M2.5 3.5h11v9h-11zM2.5 10.5l3-3 3 3 2-2 3 3M10.5 6.5h.01',
   pencil: 'M10.5 2.5l3 3-7.5 7.5H3v-3z',
   spark: 'M8 2l1.3 3.7L13 7l-3.7 1.3L8 12l-1.3-3.7L3 7l3.7-1.3z',
@@ -32,6 +35,8 @@ const I = {
 
 const SR = 'position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;';
 const CTRL = 'display: inline-flex; align-items: center; gap: 8px; flex: none; height: 36px; padding: 0 12px; box-sizing: border-box; border-width: 1px; border-style: solid; border-color: var(--border); border-radius: 8px; background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 600; letter-spacing: normal; white-space: nowrap; cursor: pointer;';
+// Toolbar rows: 40px controls on a 10px radius (popover footers keep the 36px CTRL).
+const TCTRL = CTRL + ' gap: 7px; height: 40px; padding: 0 13px; border-radius: 10px;';
 const LABEL = 'margin: 0; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);';
 const dotS = (c, n) => 'width: ' + (n || 8) + 'px; height: ' + (n || 8) + 'px; flex: none; border-radius: 999px; background: ' + c + ';';
 
@@ -40,12 +45,15 @@ function Anchor({ open, children, grow }) {
   return <span className="ir-anchor" style={css('position: relative; display: inline-flex; min-width: 0;' + (grow ? ' flex: 1 1 160px;' : ' flex: none;') + (open ? ' z-index: 30;' : ''))}>{children}</span>;
 }
 
-// Toolbar levels (handoff § Responsive rules): 0 full row, 1 status dropdown, 2 Sort and Display in More,
-// 3 Search, Filters and More only. The canvas breakpoints assumed its own control widths and shell, so the row is
-// measured instead: when the controls do not fit at their content widths (the search box at its 120px minimum), the
-// next level is tried before paint. A width change starts again from the full row.
+// Toolbar levels for the first row (handoff 2026-12-14 § Responsive rules): 0 full row with a labeled view switch,
+// 1 the view switch drops to icons, 2 Sort and Display move into More, 3 the view switch moves into More too and the
+// stage tabs on the second row become a dropdown. The row is measured instead of using breakpoints: when the controls
+// do not fit at their content widths (the search box at its 160px minimum), the next level is tried before paint.
+// A width change starts again from the full row.
 function useLevel(ref, rowRef) {
   const [level, setLevel] = useState(0);
+  // A resize at level 0 changes no state, so this counter forces the render that re-measures the row.
+  const [, setTick] = useState(0);
   const width = useRef(0);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -55,6 +63,7 @@ function useLevel(ref, rowRef) {
       if (Math.abs(w - width.current) < 1) return;
       width.current = w;
       setLevel(0);
+      setTick((n) => n + 1);
     });
     ro.observe(el);
     return () => ro.disconnect();
@@ -79,11 +88,11 @@ function StatusTabs({ st }) {
     if (el) el.focus();
   };
   return (
-    <div role="group" aria-label="Status" onKeyDown={onKey} style={css('display: inline-flex; flex: none; height: 36px; box-sizing: border-box; padding: 3px; gap: 2px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface)')}>
+    <div role="group" aria-label="Status" onKeyDown={onKey} style={css('display: inline-flex; flex-wrap: wrap; min-width: 0; box-sizing: border-box; padding: 3px; gap: 2px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface)')}>
       {st.options.map((o) => (
-        <button key={o.key} type="button" className="fb-seg" aria-pressed={o.on} onClick={o.pick}
-          style={css('display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 8px; border: 0; border-radius: 6px; font-size: 13px; font-weight: 600; letter-spacing: normal; white-space: nowrap; cursor: pointer; ' + (o.on ? 'background: var(--ink); color: var(--page);' : 'background: transparent; color: var(--ink-3);'))}>
-          {o.label}<span style={css('font-weight: 500; font-variant-numeric: tabular-nums; ' + (o.on ? '' : 'color: var(--muted);'))}>{o.count}</span>
+        <button key={o.key} type="button" className="fb-seg ir-vt" aria-pressed={o.on} onClick={o.pick}
+          style={css('display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px; border: 0; border-radius: 7px; font-size: 13px; font-weight: 600; letter-spacing: normal; white-space: nowrap; cursor: pointer; ' + (o.on ? 'background: var(--inv); color: var(--inv-ink);' : 'background: transparent; color: var(--ink-3);'))}>
+          {o.label}<span style={css('font-weight: 500; font-variant-numeric: tabular-nums; color: ' + (o.on ? 'var(--inv-faint)' : 'var(--muted)') + ';')}>{o.count}</span>
         </button>
       ))}
     </div>
@@ -225,12 +234,14 @@ function DisplayRows({ d }) {
   );
 }
 
-function LayoutSwitch({ layouts, labels }) {
+// View switch: five layouts. Labeled while the row has room, icons only when it is tight (the name stays on
+// aria-label and title). wrap lets the labeled group break onto a second line inside the More menu.
+function LayoutSwitch({ layouts, labels, wrap }) {
   return (
-    <div role="group" aria-label="Layout" style={css('display: inline-flex; flex: none; height: 36px; box-sizing: border-box; padding: 3px; gap: 2px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface)')}>
+    <div role="group" aria-label="Layout" style={css('display: inline-flex; flex: none; max-width: 100%; box-sizing: border-box; padding: 3px; gap: 2px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface);' + (wrap ? ' flex-wrap: wrap;' : ''))}>
       {layouts.map((l) => (
-        <button key={l.key} type="button" className="fb-seg" aria-pressed={l.on} aria-label={labels ? undefined : l.name} title={l.name} onClick={l.pick}
-          style={css('display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 28px; height: 28px; padding: 0 ' + (labels ? 10 : 0) + 'px; border: 0; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; ' + (l.on ? 'background: var(--ink); color: var(--page);' : 'background: transparent; color: var(--ink-3);'))}>
+        <button key={l.key} type="button" className="fb-seg ir-vt" aria-pressed={l.on} aria-label={labels ? undefined : l.label} title={labels ? undefined : l.label} onClick={l.pick}
+          style={css('display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 32px; height: 32px; box-sizing: border-box; padding: 0 ' + (labels ? 12 : 0) + 'px; border: 0; border-radius: 7px; font-size: 13px; font-weight: 600; letter-spacing: normal; white-space: nowrap; cursor: pointer; ' + (l.on ? 'background: var(--inv); color: var(--inv-ink);' : 'background: transparent; color: var(--ink-3);'))}>
           <Icon d={I[l.key === 'gallery' ? 'grid' : l.key]} />{labels ? l.label : null}
         </button>
       ))}
@@ -253,85 +264,57 @@ export function IdeasToolbar({ t }) {
   }, []);
   const v = t.views, f = t.filters, so = t.sort;
   return (
-    <div ref={ref} role="group" aria-label="Browse ideas" className="ir-tb" style={css('display: flex; align-items: center; gap: 8px; min-width: 0')}>
-      <div ref={rowRef} style={css('flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px')}>
-        {level === 0 ? <StatusTabs st={t.status} /> : null}
-        {level === 1 || level === 2 ? (
-          <Anchor open={m === 'status'}>
-            <button type="button" aria-haspopup="menu" aria-expanded={m === 'status'} onClick={() => t.toggle('status')} style={css(CTRL)}>
-              {t.status.label}<span style={css('font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums')}>{t.status.count}</span><Icon d={IC.chevD} size={14} />
-            </button>
-            {m === 'status' ? <StatusMenu st={t.status} close={t.close} /> : null}
-          </Anchor>
-        ) : null}
-        {level < 3 ? (
-          <Anchor open={m === 'views'}>
-            <button type="button" aria-haspopup="menu" aria-expanded={m === 'views'} onClick={() => t.toggle('views')} style={css(CTRL + ' max-width: 220px;')}>
-              <span aria-hidden="true" style={css(dotS(v.color))}></span>
-              <span style={css('min-width: 0; overflow: hidden; text-overflow: ellipsis')}>{v.name}</span>
-              {v.edited ? <><span aria-hidden="true" style={css(dotS('var(--link)', 6))}></span><span style={css(SR)}>edited</span></> : null}
-              <Icon d={IC.chevD} size={14} />
-            </button>
-            {m === 'views' ? <ViewsMenu v={v} close={t.close} /> : null}
-          </Anchor>
-        ) : null}
-        <div className="ir-search" style={css('position: relative; flex: 1 1 160px; min-width: 120px; display: flex; align-items: center')}>
-          <Icon d={IC.search} style="position: absolute; left: 11px; color: var(--muted); pointer-events: none" />
+    <div ref={ref} role="group" aria-label="Browse ideas" className="ir-tb" style={css('display: flex; flex-direction: column; gap: 10px; min-width: 0')}>
+      {/* Row 1: view switch, search, Filters, Sort, Display. One line; useLevel folds it as the page narrows. */}
+      <div ref={rowRef} style={css('display: flex; align-items: center; gap: 8px; min-width: 0')}>
+        {level < 3 ? <LayoutSwitch layouts={t.layouts} labels={level === 0} /> : null}
+        <div className="ir-search" style={css('position: relative; flex: 1 1 200px; min-width: 160px; display: flex; align-items: center')}>
+          <Icon d={IC.search} style="position: absolute; left: 12px; color: var(--muted); pointer-events: none" />
           <label htmlFor="idea-search" style={css(SR)}>Search ideas</label>
           <span id="idea-search-help" style={css(SR)}>Search by keyword or use # to search tags.</span>
           <input ref={searchRef} id="idea-search" type="search" autoComplete="off" placeholder="Search ideas or #tags" aria-describedby="idea-search-help" value={t.search.value} onChange={t.search.onChange}
-            style={css('width: 100%; height: 36px; box-sizing: border-box; padding: 0 30px 0 34px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font-size: 13px; color: var(--ink)')} />
+            style={css('width: 100%; height: 40px; box-sizing: border-box; padding: 0 36px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); font-size: 14px; color: var(--ink)')} />
           {t.search.value ? (
             <button type="button" className="ir-opt" aria-label="Clear search" onClick={() => { t.search.clear(); searchRef.current?.focus(); }}
-              style={css('position: absolute; right: 2px; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer')}>
+              style={css('position: absolute; right: 4px; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--muted); cursor: pointer')}>
               <Icon d={IC.x} size={14} />
             </button>
-          ) : <kbd className="ir-kbd" aria-hidden="true" style={css('position: absolute; right: 8px; height: 20px; min-width: 20px; box-sizing: border-box; padding: 0 5px; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 5px; font: inherit; font-size: 11px; color: var(--muted)')}>/</kbd>}
+          ) : <kbd className="ir-kbd" aria-hidden="true" style={css('position: absolute; right: 10px; height: 20px; min-width: 20px; box-sizing: border-box; padding: 0 5px; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 5px; font: inherit; font-size: 11px; color: var(--muted)')}>/</kbd>}
           <span role="status" style={css(SR)}>{t.search.resultText}</span>
         </div>
         <Anchor open={m === 'filters'}>
-          <button type="button" aria-haspopup="dialog" aria-expanded={m === 'filters'} aria-label={f.label} onClick={() => t.toggle('filters')} style={css(CTRL + (f.count ? ' border-color: var(--link);' : ''))}>
+          <button type="button" aria-haspopup="dialog" aria-expanded={m === 'filters'} aria-label={f.label} onClick={() => t.toggle('filters')} style={css(TCTRL + (f.count ? ' border-color: var(--link);' : ''))}>
             <Icon d={I.funnel} />Filters
             {f.count ? <span aria-hidden="true" style={css('min-width: 18px; height: 18px; box-sizing: border-box; padding: 0 5px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; background: var(--link); color: var(--page); font-size: 11px; font-weight: 800')}>{f.count}</span> : null}
           </button>
           {m === 'filters' ? <FiltersPanel f={f} close={t.close} sheet={sheet} /> : null}
         </Anchor>
-      </div>
-      <div style={css('flex: none; display: flex; align-items: center; gap: 8px')}>
         {level < 2 ? (
           <>
             <Anchor open={m === 'sort'}>
-              <button type="button" aria-haspopup="dialog" aria-expanded={m === 'sort'} aria-label={so.label} onClick={() => t.toggle('sort')} style={css(CTRL)}>
+              <button type="button" aria-haspopup="dialog" aria-expanded={m === 'sort'} aria-label={so.label} onClick={() => t.toggle('sort')} style={css(TCTRL)}>
                 <span style={css('font-weight: 500; color: var(--muted)')}>Sort:</span>{so.field}{so.dirs.length ? <Icon d={so.down ? I.down : I.up} size={14} /> : null}
               </button>
               {m === 'sort' ? <Popover label="Sort" onClose={t.close} align="right" width={240}><SortRows s={so} /></Popover> : null}
             </Anchor>
             <Anchor open={m === 'display'}>
-              <button type="button" aria-haspopup="dialog" aria-expanded={m === 'display'} onClick={() => t.toggle('display')} style={css(CTRL)}>
+              <button type="button" aria-haspopup="dialog" aria-expanded={m === 'display'} onClick={() => t.toggle('display')} style={css(TCTRL)}>
                 <Icon d={I.sliders} />Display
               </button>
               {m === 'display' ? <Popover label="Display" onClose={t.close} align="right" width={300}><DisplayRows d={t.display} /></Popover> : null}
             </Anchor>
           </>
-        ) : null}
-        {level < 3 ? <LayoutSwitch layouts={t.layouts} /> : null}
-        {level >= 2 ? (
+        ) : (
           <Anchor open={m === 'more'}>
-            <button type="button" aria-label="More options" aria-haspopup="menu" aria-expanded={m === 'more'} onClick={() => t.toggle('more')} style={css(CTRL + ' width: 36px; padding: 0; justify-content: center;')}>
+            <button type="button" aria-label="More options" aria-haspopup="menu" aria-expanded={m === 'more'} onClick={() => t.toggle('more')} style={css(TCTRL + ' width: 40px; padding: 0; justify-content: center;')}>
               <Icon d={IC.more} sw={2.4} />
             </button>
             {m === 'more' ? (
               <Popover label="More options" onClose={t.close} align="right" width={300} maxH={560}>
                 {level === 3 ? (
                   <>
-                    <MenuLabel>Status</MenuLabel>
-                    {t.status.options.map((o) => <MenuRow key={o.key} role="menuitemradio" aria-checked={o.on} checked={o.on} label={o.label} meta={o.count} onClick={o.pick} />)}
-                    <Divider />
-                    <MenuLabel>Saved view</MenuLabel>
-                    {v.rows.concat(v.saved).map((r) => <MenuRow key={r.key} role="menuitemradio" aria-checked={r.on} checked={r.on} label={r.label} meta={r.count} onClick={r.pick} />)}
-                    <Divider />
                     <MenuLabel>Layout</MenuLabel>
-                    <div style={css('padding: 4px 10px 8px')}><LayoutSwitch layouts={t.layouts} labels /></div>
+                    <div style={css('padding: 4px 10px 8px')}><LayoutSwitch layouts={t.layouts} labels wrap /></div>
                     <Divider />
                   </>
                 ) : null}
@@ -341,7 +324,28 @@ export function IdeasToolbar({ t }) {
               </Popover>
             ) : null}
           </Anchor>
-        ) : null}
+        )}
+      </div>
+      {/* Row 2: stage tabs, saved view, and the historical handoffs link at the far end. Wraps. */}
+      <div style={css('display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0')}>
+        {level < 3 ? <StatusTabs st={t.status} /> : (
+          <Anchor open={m === 'status'}>
+            <button type="button" aria-haspopup="menu" aria-expanded={m === 'status'} onClick={() => t.toggle('status')} style={css(TCTRL)}>
+              {t.status.label}<span style={css('font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums')}>{t.status.count}</span><Icon d={IC.chevD} size={14} />
+            </button>
+            {m === 'status' ? <StatusMenu st={t.status} close={t.close} /> : null}
+          </Anchor>
+        )}
+        <Anchor open={m === 'views'}>
+          <button type="button" aria-haspopup="menu" aria-expanded={m === 'views'} onClick={() => t.toggle('views')} style={css(TCTRL + ' max-width: 220px;')}>
+            <span aria-hidden="true" style={css(dotS(v.color))}></span>
+            <span style={css('min-width: 0; overflow: hidden; text-overflow: ellipsis')}>{v.name}</span>
+            {v.edited ? <><span aria-hidden="true" style={css(dotS('var(--link)', 6))}></span><span style={css(SR)}>edited</span></> : null}
+            <Icon d={IC.chevD} size={14} />
+          </button>
+          {m === 'views' ? <ViewsMenu v={v} close={t.close} /> : null}
+        </Anchor>
+        {t.historical ? <span className="ir-hist" style={css('margin-left: auto; display: inline-flex')}><HistoricalHandoffs {...t.historical} /></span> : null}
       </div>
     </div>
   );
@@ -394,9 +398,10 @@ function RunPill({ run, overlay }) {
   );
 }
 
-function OriginTag({ c, overlay }) {
+// overlay: on a cover image. plain: on a tile with no cover (Grid, Reels), a pill on the surface color.
+export function OriginTag({ c, overlay, plain }) {
   return (
-    <span style={css('display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; font-weight: 700; white-space: nowrap; ' + (overlay ? 'height: 24px; padding: 0 8px; border-radius: 999px; background: rgba(10,11,13,0.72); color: #F4F4F5;' : c.ai ? 'color: var(--violet-ink);' : 'color: var(--ink-3);'))}>
+    <span style={css('display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; font-weight: 700; white-space: nowrap; ' + (overlay ? 'height: 24px; padding: 0 8px; border-radius: 999px; background: rgba(10,11,13,0.72); color: #F4F4F5;' : plain ? 'height: 24px; box-sizing: border-box; padding: 0 9px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: ' + (c.ai ? 'var(--violet-ink)' : 'var(--ink-3)') + ';' : c.ai ? 'color: var(--violet-ink);' : 'color: var(--ink-3);'))}>
       <Icon d={c.ai ? I.spark : I.pencil} size={13} />{c.originLabel}
     </span>
   );

@@ -5,9 +5,12 @@ const ts = require('typescript');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright-core');
 const modules = new Map();
+const sheets = [];
 function bundle(file) {
   if (modules.has(file)) return file;
   modules.set(file, '');
+  // Component stylesheets go on the page, not into the script bundle.
+  if (file.endsWith('.css')) { sheets.push(fs.readFileSync(file, 'utf8')); modules.set(file, 'function(){}'); return file; }
   let code = fs.readFileSync(file, 'utf8');
   if (!file.includes('node_modules')) code = ts.transpileModule(code, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const refs = {};
@@ -41,14 +44,26 @@ f.D.members=f.D.directory.map(p=>({user_id:p.id,workspace_id:'ws',role:p.role,st
 f.D.people=Object.fromEntries(f.D.directory.map(p=>[p.id,p]));
 f.D.rows=[{id:'project',job:'QA-1',title:'Populated mobile layout audit project',status:'Scripting',statusId:'status',g:'prod',type:'YouTube Video',editor:'Audit Editor',editorId:'editor',editStatus:'Editing',designer:'Audit Designer',designerId:'designer',thumb:'In Design',film:'Nov 5',pub:'Nov 7',editDue:'Nov 5',thumbDue:'Nov 6',iso:{film:'2026-11-05',pub:'2026-11-07',editDue:'2026-11-05',thumbDue:'2026-11-06'},cf:{}}];
 f.D.rolePerms=['manager','editor','designer','sponsor','client'].flatMap(role=>['projects','ideas','brands','comments'].flatMap(resource=>['view','edit'].map(action=>({role,resource,action,allowed:true}))));
-f.A.saveWorkloadSnapshot=()=>{};f.A.savePrefs=()=>{};window.renderPage=(nav)=>{f.s.nav=nav;root.render(React.createElement(Studio,{V:compute(f)}));};window.renderPage('projects');`;
+f.D.channels=[{id:'channel',name:'Audit Channel'}];f.D.brands=[{id:'brand',name:'Audit Channel',color:'#EC1289',channel_id:'channel'}];
+f.D.ideas=['Inbox','Research','Ready','Approved','Inbox','Ready'].map((status,n)=>({id:'idea'+n,title:'Sample idea '+(n+1)+' with a title long enough to wrap onto a second line',titleOptions:[],brand:'Audit Channel',brandId:'brand',type:'Idea',stage:status,status,by:'Tester',byId:'user',date:'Nov 5',hook:n%2?'':'How this shop prints shirts',body:[],tags:['sample'],refs:[],findings:[],at:'2026-11-05T12:00:00Z',updatedAt:'2026-11-05T12:00:00Z',format:'',pillar:'',audience:'',promise:'',platforms:[],ice:[n%2?8:null,n%2?7:null,n%2?9:null],priority:3,effort:'',ownerId:'user',owner:'Tester',window:'',sponsorId:'',source:n%2?'ai':'manual',boardColumnId:'',parkedAt:'',boardRank:n,researchRunId:'',projectId:'',converted:[],script:null,coverMode:'hook',coverPath:'',coverUrl:'',coverThumb:'',focal:[50,50],highlight:'#FFE14D',hookPos:'bottom',comments:[],hist:[]}));
+f.A.saveWorkloadSnapshot=()=>{};f.A.savePrefs=()=>{};
+// Studio.jsx passes the phone screens their section state the same way.
+const draw=()=>{const V=compute(f);V.phone=window.matchMedia('(max-width: 767.98px)').matches;V.m={s:f.s,set:f.set,D:f.D,A:f.A,me:f.me};root.render(React.createElement(Studio,{V}));};
+f.set=(patch)=>{Object.assign(f.s,typeof patch==='function'?patch(f.s):patch);draw();};
+window.renderPage=(nav,state={})=>{Object.assign(f.s,state,{nav});draw();};window.renderPage('projects');`;
 const pages=['projects','daily','ideas','brand','alerts','content','perf','settings','team','roles','pm','clients','finance','auto','logs','updates','workspace'];
 (async()=>{const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});try{
  const page=await browser.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.route('**/*',route=>route.abort());
- const css=fs.readFileSync('app/globals.css','utf8').replace(/@import[^;]+;/g,'');
+ const css=[fs.readFileSync('app/globals.css','utf8'),...sheets].join('\n').replace(/@import[^;]+;/g,'');
  await page.setContent('<!doctype html><html><head><style>'+css+'</style></head><body><div id="root"></div></body></html>');await page.addScriptTag({content:script});
  const results=[];
- for(const width of [1440,390]){await page.setViewportSize({width,height:900});for(const nav of pages){await page.evaluate(nav=>window.renderPage(nav),nav);await page.waitForTimeout(60);assert.equal(errors.length,0,nav+': '+errors.join('; '));assert.equal(await page.locator('[data-studio-root]').count(),1,nav+' rendered');if(nav!=='projects')assert.notDeepEqual(await page.locator('h1').allTextContents(),['Projects'],nav+' must not fall back to projects');results.push({nav,width,headings:await page.locator('h1').allTextContents(),horizontalOverflow:await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+1)});}}
+ // SHOTS=<folder> saves a picture of every page checked.
+ const shot=async name=>{if(process.env.SHOTS)await page.screenshot({path:path.join(process.env.SHOTS,name+'.jpg'),type:'jpeg',quality:60});};
+ for(const width of [1440,390]){await page.setViewportSize({width,height:900});for(const nav of width<768?[...pages,'menu']:pages){await page.evaluate(nav=>window.renderPage(nav),nav);await page.waitForTimeout(60);await shot(nav+'-'+width);assert.equal(errors.length,0,nav+': '+errors.join('; '));assert.equal(await page.locator('[data-studio-root]').count(),1,nav+' rendered');const headings=await page.locator('h1:visible').allTextContents();assert.equal(headings.length,1,nav+' shows one heading at '+width+': '+headings);if(nav!=='projects')assert.notDeepEqual(headings,['Projects'],nav+' must not fall back to projects');results.push({nav,width,headings,horizontalOverflow:await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+1)});}}
+ for(const width of [1440,1024]){await page.setViewportSize({width,height:900});for(const iLayout of ['board','gallery','reels','list','ig']){
+  await page.evaluate(iLayout=>window.renderPage('ideas',{iLayout}),iLayout);await page.waitForTimeout(60);await shot('ideas-'+iLayout+'-'+width);
+  assert.equal(errors.length,0,iLayout+': '+errors.join('; '));assert.ok(await page.getByText(/Sample idea|How this shop/i).filter({visible:true}).count()>0,iLayout+' shows the sample ideas');
+  results.push({nav:'ideas/'+iLayout,width,headings:await page.locator('h1:visible').allTextContents(),horizontalOverflow:await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+1)});}}
  assert.deepEqual(results.filter(x=>x.horizontalOverflow),[], 'viewport has no page-wide horizontal overflow');
  assert.deepEqual((await page.evaluate(()=>window.requests)).filter(([,method])=>method!=='GET'),[]);
  console.log(JSON.stringify({checks:results.length,errors,results},null,2));

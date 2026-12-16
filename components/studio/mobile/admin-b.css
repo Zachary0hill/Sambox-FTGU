@@ -1,0 +1,166 @@
+/* Phone screens under the Menu: Automations, Activity Log, What's New, Workspace Settings, Account, and the phone
+   presentation of the Dev Notes dock (handoff/santosstudios-mobile-handoff-2026-12-14, Phase 4 and 5).
+   Shared classes and tokens live in ./mobile.css. */
+
+/* ---------- Pieces these screens share ---------- */
+.m-au-sub, .m-ws-sub, .m-ac-sub { font-size: 13px; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+.m-au-h3, .m-ws-h3 { font-size: 15px; font-weight: 600; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; }
+.m-au-cards, .m-ws-cards { display: flex; flex-direction: column; gap: 10px; }
+.m-au-cards > li, .m-ws-cards > li { display: flex; flex-direction: column; gap: 10px; border-radius: 18px; min-width: 0; }
+.m-au-actions, .m-ws-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.m-au-field, .m-ws-field, .m-ac-field { padding: 12px 14px; }
+.m-au-stack, .m-ws-stack { display: flex; flex-direction: column; gap: 8px; }
+
+/* ---------- Automations ---------- */
+.m-au-alert[data-tone="warning"] { border-color: color-mix(in srgb, var(--amber-ink) 22%, transparent); background: var(--amber-soft); color: var(--amber-ink); }
+.m-au-alert svg { flex: none; }
+.m-au-row { display: flex; flex-direction: column; gap: 10px; padding: 14px 14px 12px; }
+.m-au-top { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.m-au-bolt { background: var(--violet-soft); color: var(--violet-ink); }
+.m-au-open { flex: 1; min-width: 0; min-height: 44px; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 0; border: 0; background: transparent; font-family: inherit; text-align: left; color: var(--ink) !important; }
+.m-au-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; padding-left: 48px; font-size: 12px; line-height: 1.35; color: var(--muted); }
+.m-au-run { display: flex; align-items: center; gap: 8px; padding: 0 10px 0 0; min-width: 0; }
+.m-au-run .m-au-open { padding: 12px 0 12px 14px; gap: 4px; }
+.m-au-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-top: 2px; font-size: 12px; color: var(--muted); }
+.m-au-err { color: var(--red-ink); }
+.m-au-quote { padding: 10px 12px; border-radius: 12px; background: var(--surface-2); font-size: 14px; line-height: 1.5; color: var(--ink-2); white-space: pre-line; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.m-au-health { font-size: 13px; line-height: 1.45; color: var(--muted); overflow-wrap: anywhere; }
+.m-au-health strong { display: block; font-size: 15px; font-weight: 600; color: var(--ink); }
+.m-au-health small { display: block; margin-top: 4px; font-size: 12px; }
+.m-au-na { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; font-size: 13px; color: var(--muted); }
+
+/* ---------- Activity Log ---------- */
+.m-lg-cat { flex: 0 0 130px; }
+.m-lg-row { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; min-width: 0; }
+.m-lg-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.m-lg-text { font-size: 14px; line-height: 1.4; color: var(--ink-3); overflow-wrap: anywhere; }
+.m-lg-text b { font-weight: 600; color: var(--ink); }
+.m-lg-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: 12px; line-height: 1.35; color: var(--muted); }
+.m-lg-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+
+/* ---------- What's New ---------- */
+.m-wn-card { display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid var(--m-card); border-radius: 18px; background: var(--surface); min-width: 0; }
+.m-wn-chips { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.m-wn-card h2 { font-size: 18px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.m-wn-card ul { margin: 0; padding: 0 0 0 18px; display: flex; flex-direction: column; gap: 6px; }
+.m-wn-card li { font-size: 14px; line-height: 1.5; color: var(--ink-2); overflow-wrap: anywhere; }
+
+/* ---------- Workspace Settings ---------- */
+.m-ws-save { min-width: 84px; }
+.m-ws-days { display: flex; align-items: center; gap: 10px; font-size: 15px; color: var(--ink-2b); }
+.m-ws-days .m-input { width: 90px; flex: none; }
+.m-ws-n { flex: none; width: 20px; font-size: 12px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.m-ws-facts { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.m-ws-facts > div { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; line-height: 1.4; }
+.m-ws-facts dt { color: var(--muted); }
+.m-ws-facts dd { margin: 0; min-width: 0; font-weight: 600; color: var(--ink-2); text-align: right; overflow-wrap: anywhere; }
+.m-ws-head { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.m-ws-head > :first-child { flex: 1; min-width: 0; }
+.m-ws-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; font-size: 14px; color: var(--ink-2); }
+.m-ws-ig { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 14px; border: 0; background: transparent; font-family: inherit; text-align: left; color: var(--ink) !important; }
+.m-ws-ig > svg { flex: none; color: var(--m-chev); }
+.m-ws-dot { flex: none; width: 8px; height: 8px; border-radius: 999px; background: var(--m-switch-off); }
+.m-ws-dot[data-on] { background: #3DB46D; }
+/* Desktop panels shown as they are (Client codes, AI usage): inputs render at 16px and every control is 44px tall. */
+.m-ws-embed { min-width: 0; max-width: 100%; }
+.m-ws-embed input, .m-ws-embed select, .m-ws-embed textarea { font-size: 16px !important; min-height: 44px !important; }
+.m-ws-embed button { min-height: 44px !important; min-width: 44px; }
+.m-ws-embed table { font-size: 13px; }
+.m-ws-embed a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
+.m-ws-embed summary { min-height: 44px; line-height: 44px; }
+
+/* ---------- Account ---------- */
+.m-ac-card { display: flex; align-items: center; gap: 14px; padding: 16px; border: 1px solid var(--m-card); border-radius: 18px; background: var(--surface); min-width: 0; }
+.m-ac-name { font-family: var(--font-title); font-weight: var(--weight-black); font-size: 22px; line-height: 1.15; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.m-ac-who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.m-ac-chip { color: var(--ink); }
+.m-ac-out { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.m-ac-all { align-self: center; min-height: 44px; padding: 0 12px; border: 0; background: transparent; font-family: inherit; font-size: 14px; font-weight: 600; color: var(--m-ink-5); }
+
+/* ---------- Dev notes ---------- */
+/* The dock (components/studio/DevNotes.jsx) is a floating card on desktop. Below 768px it fills the screen as a page
+   with a back arrow to the Menu. DevNotes.jsx renders the m-dn-back, m-dn-new, m-dn-tb and m-dn-note pieces only on
+   a phone; m-dn-desk marks the desktop pieces a phone hides. */
+
+@media (max-width: 767.98px) {
+  /* The dock sits outside .m-app, so it maps the phone tokens it uses onto the board's theme tokens itself. */
+  [data-dev-notes] { --m-control: var(--border-3); --m-ink-5: var(--ink-3); --m-inset: var(--track); --m-card: var(--line-4); }
+  [data-dev-notes] * { box-sizing: border-box; }
+  [data-dev-notes] .m-dn-desk { display: none !important; }
+  [data-dev-notes] .m-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  [data-dev-notes] > .fb-devnotes { position: absolute !important; inset: 0 0 var(--m-dn-bottom, 0px) 0 !important; width: auto !important; max-width: none !important; transform: none !important; transition: none !important; }
+  [data-dev-notes] > .fb-devnotes > [role="dialog"] { height: 100%; max-height: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: var(--page) !important; transform: none !important; animation: none; font-size: 16px; line-height: 1.5; }
+
+  /* Header: back arrow, title, New note */
+  [data-dev-notes] .m-dn-hd { flex: none; min-height: calc(56px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 16px 0 !important; gap: 8px !important; border-bottom: 0 !important; background: var(--surface) !important; cursor: default !important; user-select: auto !important; touch-action: auto !important; }
+  [data-dev-notes] .m-dn-back { display: inline-flex !important; flex: none; width: 44px; height: 44px; margin-left: -12px; padding: 0; align-items: center; justify-content: center; border: 0; border-radius: 12px; background: transparent; color: var(--ink-2); cursor: pointer; }
+  [data-dev-notes] .m-dn-back svg { width: 22px !important; height: 22px !important; }
+  [data-dev-notes] .m-dn-hd h2 { font-family: var(--font-title); font-weight: var(--weight-black) !important; font-size: 22px !important; line-height: 1 !important; letter-spacing: -0.03em !important; padding-bottom: 1px; }
+  [data-dev-notes] .m-dn-hd p { margin-top: 2px !important; font-size: 12px !important; line-height: 1.2 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  [data-dev-notes] .m-dn-btn { display: inline-flex !important; flex: none; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid var(--m-control); border-radius: 12px; background: var(--surface); color: var(--ink); font-family: inherit; font-size: 14px; font-weight: 600; line-height: 1; white-space: nowrap; cursor: pointer; }
+  [data-dev-notes] .m-dn-btn[data-fill] { border: 0; background: var(--inv); color: var(--inv-ink); }
+  [data-dev-notes] .m-dn-btn[data-danger] { color: var(--red-ink); }
+  [data-dev-notes] .m-dn-btn svg { width: 16px !important; height: 16px !important; }
+
+  /* Toolbar: status and view */
+  [data-dev-notes] .m-dn-tb { display: flex !important; flex: none; gap: 8px; padding: 8px 16px 10px; background: var(--surface); border-bottom: 1px solid var(--border); }
+  [data-dev-notes] .m-dn-select { display: flex !important; position: relative; flex: 1; min-width: 0; }
+  [data-dev-notes] .m-dn-select select { appearance: none; -webkit-appearance: none; width: 100%; min-height: 44px; margin: 0; padding: 0 38px 0 14px; border: 1px solid var(--m-control); border-radius: 12px; background: var(--surface); font-family: inherit; font-size: 16px; font-weight: 600; color: var(--ink); text-overflow: ellipsis; }
+  [data-dev-notes] .m-dn-select > span:last-child { position: absolute; right: 12px; top: 50%; margin-top: -9px; display: flex; pointer-events: none; color: var(--m-ink-5); }
+  [data-dev-notes] .m-dn-select > span:last-child svg { width: 18px !important; height: 18px !important; }
+  [data-dev-notes] .fb-dev-modes { display: none !important; }
+
+  /* Composer: hidden until New note */
+  [data-dev-notes] .m-dn-cats, [data-dev-notes] .m-dn-form { display: none !important; }
+  [data-dev-notes] [data-m-compose] .m-dn-cats { display: flex !important; flex: none; flex-wrap: wrap; gap: 8px !important; padding: 16px 16px 8px !important; }
+  [data-dev-notes] .m-dn-cats button { min-height: 44px !important; padding: 0 14px !important; font-size: 14px !important; }
+  [data-dev-notes] [data-m-compose] .m-dn-form { display: flex !important; flex: none; margin: 0 16px 4px !important; border-radius: 16px !important; background: var(--surface) !important; }
+  [data-dev-notes] .m-dn-form > div:first-child { padding: 10px 8px 8px 14px !important; align-items: flex-start !important; }
+  [data-dev-notes] .m-dn-form > div:first-child > span[aria-hidden] { margin-top: 12px !important; }
+  [data-dev-notes] .m-dn-form textarea { flex: 1 1 100% !important; font-size: 16px !important; line-height: 22px !important; padding: 5px 0 !important; min-height: 32px; }
+  [data-dev-notes] .m-dn-form kbd { display: none !important; }
+  [data-dev-notes] .m-dn-form button { width: auto !important; min-width: 44px; min-height: 44px !important; font-size: 14px !important; border-radius: 12px !important; }
+  [data-dev-notes] .m-dn-form button[type="submit"] { padding: 0 14px !important; }
+  [data-dev-notes] .m-dn-form .fb-devshot { width: 84px !important; height: 64px !important; border-radius: 10px !important; }
+  [data-dev-notes] .m-dn-form .fb-devshot button { top: 0 !important; right: 0 !important; align-items: flex-start !important; justify-content: flex-end !important; padding: 3px !important; width: 44px !important; height: 44px !important; background: transparent !important; }
+  [data-dev-notes] .m-dn-form .fb-devshot button svg { width: 22px !important; height: 22px !important; padding: 5px; border-radius: 999px; background: rgba(0,0,0,0.6); }
+  [data-dev-notes] .m-dn-flash { flex: none; margin: 12px 16px 0 !important; padding: 10px 12px !important; border-radius: 12px !important; font-size: 13px !important; }
+
+  /* List of note cards */
+  [data-dev-notes] .m-dn-list { padding: 16px 16px 24px !important; gap: 14px !important; overscroll-behavior: contain; scrollbar-width: thin; }
+  [data-dev-notes] .m-dn-list > p, [data-dev-notes] .m-dn-list > div:not(.fb-devnote) p { font-size: 14px !important; }
+  [data-dev-notes] .m-dn-list > div:not(.fb-devnote) button { min-height: 44px !important; padding: 0 14px !important; font-size: 14px !important; border-radius: 12px !important; }
+  [data-dev-notes] .fb-devnote { display: block !important; border: 1px solid var(--m-card) !important; border-radius: 18px !important; background: var(--surface) !important; }
+  [data-dev-notes] .fb-devnote > :not(.m-dn-note) { display: none !important; }
+  [data-dev-notes] .m-dn-note { display: flex !important; flex-direction: column; gap: 10px; padding: 14px; min-width: 0; }
+  [data-dev-notes] .m-dn-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  [data-dev-notes] .m-dn-avatar { flex: none; width: 28px; height: 28px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; background: var(--inv); color: var(--inv-ink); font-size: 13px; font-weight: 700; line-height: 1; }
+  [data-dev-notes] .m-dn-who { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  [data-dev-notes] .m-dn-who span { font-weight: 400; color: var(--muted); }
+  [data-dev-notes] .m-dn-pill { flex: none; height: 22px; padding: 0 8px; border-radius: 6px; background: var(--amber-soft); color: var(--amber-ink); font-size: 12px; font-weight: 600; line-height: 22px; white-space: nowrap; }
+  [data-dev-notes] .m-dn-pill[data-done] { background: var(--green-soft); color: var(--green-ink); }
+  [data-dev-notes] .m-dn-body p { font-size: 15px !important; font-weight: 400 !important; line-height: 1.5 !important; color: var(--ink-2); }
+  [data-dev-notes] .m-dn-body button { min-height: 44px; margin-top: 0 !important; padding: 0 !important; font-size: 13px !important; }
+  [data-dev-notes] .m-dn-shots { display: flex; flex-wrap: wrap; gap: 8px; }
+  [data-dev-notes] .m-dn-shots button { flex: none; width: 84px; height: 64px; padding: 0; border: 1px solid var(--m-card); border-radius: 10px; overflow: hidden; background: var(--m-inset); color: var(--muted); cursor: zoom-in; }
+  [data-dev-notes] .m-dn-shots img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  [data-dev-notes] .m-dn-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+  [data-dev-notes] .m-dn-cat { display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 1px solid var(--m-control); border-radius: 12px; background: var(--surface); font-family: inherit; font-size: 14px; font-weight: 600; line-height: 1; white-space: nowrap; }
+  [data-dev-notes] span.m-dn-cat { min-height: 22px; padding: 0; border: 0; font-size: 12px; }
+  [data-dev-notes] .m-dn-cat i { width: 8px; height: 8px; border-radius: 999px; }
+  [data-dev-notes] .m-dn-page { flex: 1 1 auto; min-width: 0; font-size: 12px; line-height: 1.3; color: var(--muted); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Decision inbox and the screenshot viewer keep their own markup; controls grow to phone sizes. */
+  [data-dev-notes] .fb-decisions { flex: 1; min-height: 0; padding: 16px 16px 24px; font-size: 14px; }
+  [data-dev-notes] .fb-decisions select, [data-dev-notes] .fb-decisions textarea { min-height: 44px; padding: 8px 12px; border-radius: 12px; font-size: 16px; }
+  [data-dev-notes] .fb-decisions button { min-height: 44px; padding: 0 14px; border-radius: 12px; font-size: 14px; font-weight: 600; }
+  [data-dev-notes] .fb-decisions label { min-height: 44px; }
+  [data-dev-notes] .fb-decisions input[type="checkbox"] { width: 20px; height: 20px; margin: 12px 8px 12px 0; vertical-align: middle; }
+  [data-dev-notes] .fb-decision { padding: 12px 14px; border-radius: 16px; background: var(--surface); }
+  [data-dev-notes] .fb-decision summary { min-height: 44px; }
+  [data-dev-notes] .fb-decision a { display: inline-flex; align-items: center; min-height: 44px; }
+  [data-dev-notes] > [role="dialog"] { padding: 16px !important; }
+  [data-dev-notes] > [role="dialog"] button, [data-dev-notes] > [role="dialog"] a { min-width: 44px !important; min-height: 44px !important; display: inline-flex; align-items: center; justify-content: center; font-size: 14px !important; }
+  [data-dev-notes] > [role="dialog"] > div > div { flex-wrap: wrap; }
+}
