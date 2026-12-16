@@ -59,7 +59,7 @@ export default function Brand({ V }) {
 
   if (br.isEmpty) {
     return (
-      <MobileShell V={V} back title={V.pg.title} actions={add}>
+      <MobileShell V={V} back title={V.pg.title} gap="16" actions={add}>
         <EmptyState page icon={P.palette} title={br.emptyTitle} text={br.emptyText} />
       </MobileShell>
     );
@@ -94,7 +94,7 @@ export default function Brand({ V }) {
 
   return (
     <>
-      <MobileShell V={V} back title={V.pg.title} actions={add}
+      <MobileShell V={V} back title={V.pg.title} gap="16" actions={add}
         toolbar={br.hasPicker ? (
           <Select label="Brand" leadKind="tile" lead={<Tile tile={br.tileLg}>{br.initials}</Tile>} value={br.name}
             onChange={(v) => { const it = items.find((x) => x.name === v); if (it) it.pick(); }}>

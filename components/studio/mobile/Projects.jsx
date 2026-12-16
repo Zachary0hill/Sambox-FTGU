@@ -90,7 +90,7 @@ export default function Projects({ V }) {
 
   return (
     <>
-      <MobileShell V={V} title={V.boardTitle} sub={V.todayFull}
+      <MobileShell V={V} title={V.boardTitle} sub={V.todayFull} gap="14"
         actions={V.readOnly ? null : (
           <button type="button" className="m-iconbtn" aria-label="More: Buffer draft queue, To-Dos, Activity" aria-haspopup="dialog" onClick={() => set({ mSheet: 'more' })}><Dots /></button>
         )}

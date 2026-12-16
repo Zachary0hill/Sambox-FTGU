@@ -97,7 +97,7 @@ export default function Ideas({ V }) {
 
   return (
     <>
-      <MobileShell V={V} title="Ideas"
+      <MobileShell V={V} title="Ideas" gap="10"
         actions={<>
           {ids.showBrandFilter ? (
             <Select label="Brand" style={{ flex: 'none', maxWidth: 150 }} value={brandOn} onChange={(v) => brand[1]({ target: { value: v } })} options={brand[0]} />

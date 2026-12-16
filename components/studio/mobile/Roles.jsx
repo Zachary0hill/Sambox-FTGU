@@ -36,7 +36,7 @@ export default function Roles({ V }) {
 
   return (
     <MobileShell V={V} back title="Roles" sub="Roles & Permissions"
-      actions={<span className="m-hd-status" role="status">{g.dirty ? 'Unsaved changes' : 'All changes saved'}<span className="m-vh">{g.dirty ? '. ' + g.changes : ''}</span></span>}
+      actions={<span className="m-hd-status" role="status" data-dirty={g.dirty ? '' : undefined}>{g.dirty ? <span className="m-hd-status-dot" aria-hidden="true"></span> : null}{g.dirty ? 'Unsaved changes' : 'All changes saved'}<span className="m-vh">{g.dirty ? '. ' + g.changes : ''}</span></span>}
       toolbar={<Select label="User type" value={role.id} onChange={(v) => set({ mRolesRole: v })}
         options={roles.map((r) => ({ value: r.id, label: r.label }))} />}
       scrollProps={{ 'data-save': '' }}

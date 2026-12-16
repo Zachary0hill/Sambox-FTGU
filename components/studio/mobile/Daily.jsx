@@ -70,7 +70,7 @@ export default function Daily({ V }) {
   const date = new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
   return (
     <>
-      <MobileShell V={V} title="Daily" sub={c.hasMsgs ? c.subtitle : date}
+      <MobileShell V={V} title="Daily" gap="20" sub={c.hasMsgs ? c.subtitle : date}
         lead={<Icon d={P.spark} size={18} />}
         actions={<>
           {c.hasMsgs ? <button type="button" className="m-iconbtn" aria-label="New chat" onClick={c.newChat}><Icon d={P.edit} size={20} /></button> : null}
