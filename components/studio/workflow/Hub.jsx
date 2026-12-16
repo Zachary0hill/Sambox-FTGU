@@ -17,7 +17,7 @@ import { runState, runMs, tookText } from '@/lib/workflow/runs';
 import { approvalsOf, span } from '@/lib/workflow/approvals';
 
 const CHEV = 'm9 18 6-6-6-6';
-import { BUILDER_MODELS } from '@/lib/automations/builder-models';
+import { BUILDER_MODELS, builderModelLabel } from '@/lib/automations/builder-models';
 import RunnerHealth from './RunnerHealth';
 
 const Svg = ({ d, size = 12, sw = 2.2, color = 'currentColor' }) => (
@@ -309,7 +309,7 @@ export default function WorkflowHub({ D, A, s, set }) {
         <label style={{display:'grid',gap:6}}>Automations Agent model
           <select style={css(btn('ghost'))} value={autoSet.builderModel || ''} onChange={e=>A.updateSettings({automation:{...autoSet,builderModel:e.target.value}},'updated the Automations Agent model')}>
             <option value="">Automatic · Prefer Claude Opus 5.5</option>
-            {BUILDER_MODELS.map(m=><option key={m.model} value={m.model} disabled={!connected[m.provider]}>{m.label}{connected[m.provider] ? '' : ' · Connect first'}</option>)}
+            {BUILDER_MODELS.map(m=><option key={m.model} value={m.model} disabled={!connected[m.provider]}>{builderModelLabel(m)}{connected[m.provider] ? '' : ' · Connect first'}</option>)}
           </select>
         </label>
         <small>When the preferred model is unavailable, the agent tries the other available models, including Gemini Flash-Lite.</small>

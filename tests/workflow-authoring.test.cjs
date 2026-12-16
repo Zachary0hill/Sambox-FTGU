@@ -22,7 +22,10 @@ test('Buffer instructions compile to the draft handoff and survive a stored grap
   assert.equal(compiled.trigger.key, 'publishing_scheduled');
   assert.deepEqual(compiled.actions.map(a => a.key), ['buffer_draft']);
   assert.deepEqual(warnings(restored), []);
-  assert.match(warnings(restored, {...workspace,buffer:{channels:[]}})[0].body, /map a Buffer channel/i);
+  const gap = warnings(restored, {...workspace,buffer:{channels:[{draft_brand_id:null},{draft_brand_id:null},{draft_brand_id:'b',is_disconnected:true}]}});
+  assert.deepEqual(gap.map(x => x.title), ['Assign Buffer channels to brands']);
+  assert.match(gap[0].body, /None of your 2 Buffer channels is assigned to a brand/);
+  assert.match(warnings(restored, {...workspace,buffer:{channels:[]}})[0].body, /no usable channels/);
 });
 
 test('both schedule word orders map the digest to the shared cutoff and explicit channel', () => {

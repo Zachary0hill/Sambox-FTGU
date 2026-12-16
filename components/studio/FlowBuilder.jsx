@@ -27,6 +27,8 @@ import ConditionModal from './workflow/ConditionModal';
 import TestDrawer, { rowState } from './workflow/TestDrawer';
 import ReviewModal from './workflow/ReviewModal';
 import { clarificationChoices, applyClarification, comparableTrigger } from '@/lib/workflow/review';
+import { bufferDraftQueue } from '@/lib/studio/buffer-draft-queue';
+import { BUILDER_MODELS } from '@/lib/automations/builder-models';
 import { CompareProjects, RevisionChanges, Clarifications } from './workflow/WorkflowReview';
 import { draftWorkflow, workflowConnections } from '@/lib/workflow/authoring';
 
@@ -366,7 +368,7 @@ function TopBtn({ cls, icon, label, onClick, off }) {
   return <button type="button" className={'wf-h fbx-btn ' + cls} aria-label={label} title={label} disabled={off} onClick={onClick} style={css(btn('ghost') + (off ? ' opacity: .55;' : ''))}><Svg d={icon} size={16} /><span className="fbx-lbl">{label}</span></button>;
 }
 
-export default function FlowBuilder({ D, A, row, onClose, onOpenDraft, goConnect, goHub, review }) {
+export default function FlowBuilder({ D, A, row, onClose, onOpenDraft, goConnect, goHub, goProject, review }) {
   const [g, setG] = useState(() => graphOf(row));
   const [name, setName] = useState(row.name);
   const [category, setCategory] = useState(row.category || 'custom');
@@ -451,7 +453,7 @@ export default function FlowBuilder({ D, A, row, onClose, onOpenDraft, goConnect
     setSel(node.id); setFinder(null);
   };
   const pickTrigger = (tr) => {
-    edit((x) => { x.trigger.key = tr.key; x.trigger.value = tr.values === 'statuses' ? ((D.statuses || [])[0] || {}).label || '' : tr.values ? tr.values[0][0] : ''; });
+    edit((x) => { x.trigger.key = tr.key; x.trigger.value = tr.values === 'statuses' ? ((D.statuses || [])[0] || {}).label || '' : tr.values ? tr.values[0][0] : ''; x.trigger.confirmed = true; });
     setSel('trigger');
   };
   const remove = (id) => {
@@ -506,7 +508,7 @@ export default function FlowBuilder({ D, A, row, onClose, onOpenDraft, goConnect
     return !!(await save(undefined, false, { graph: next, name: nm }));
   };
   const saveSettings = (x) => commit((n2) => { n2.owner = x.owner; n2.description = x.description; n2.settings = x.settings; }, x.name);
-  const saveTrigger = (x) => { setTest(null); return commit((n2) => { Object.assign(n2.trigger, x); n2.lastTest = null; }); };
+  const saveTrigger = (x) => { setTest(null); return commit((n2) => { Object.assign(n2.trigger, x, { confirmed: true }); n2.lastTest = null; }); };
   const saveBranch = (node) => { setTest(null); return commit((n2) => { const a2 = locate(n2, node.id); if (a2 && a2.node) a2.list[a2.index] = node; n2.lastTest = null; }); };
   useEffect(() => {
     const u = new URL(window.location.href);
@@ -746,6 +748,10 @@ export default function FlowBuilder({ D, A, row, onClose, onOpenDraft, goConnect
     return r.editStatus === 'Approved' && setup?.draft_asset_id && setup.draft_brand_id && mappedBrands.has(setup.draft_brand_id);
   }));
   const sampleRow = sampleProjects.find(r => r.id === sampleProjectId) || draftSample || sampleProjects[0] || null;
+  // What the preview project still needs before a Buffer draft can run (the same checks as the Buffer drafts queue).
+  // This workflow is the one being turned on, so its own "enable a workflow" reason is left out.
+  const draftReasons = hasDraftAction && sampleRow ? (bufferDraftQueue(D, [sampleRow]).readiness[sampleRow.id] || null)?.filter(x => x.control !== 'workflow') : null;
+  const fixDraft = (control) => control === 'connection' ? exitTo(() => goConnect('buffer')) : exitTo(() => goProject(sampleRow.job, control));
   const sample = sampleRow ? [['Project', sampleRow.title], ['Job', sampleRow.job], ['Stage', sampleRow.status], ['Channel', sampleRow.channel], ['Editor', sampleRow.editor], ['Designer', sampleRow.designer]].filter((x) => x[1]) : [];
   const text = (id, label, value, onChange, placeholder, required) => (
     <div style={css('display: flex; flex-direction: column; gap: 6px;')}>
@@ -862,6 +868,14 @@ export default function FlowBuilder({ D, A, row, onClose, onOpenDraft, goConnect
             {n.key === 'slack_production_digest' ? <DigestInspector key={n.id} trigger={g.trigger} workspaceZone={D.settings?.timezone}
               channel={n.message || ''} onChange={value => editNode(n.id, { message: value })} connected={connected.slack} live={live} /> : def && def.message ? <RichField key={n.id} id="fb-msg" label={def.message} value={n.message} onChange={(v) => editNode(n.id, { message: v })} onFocus={() => setFocusField(def.message)} focused={focusField === def.message} insert={ins} rows={3} placeholder="Leave empty to send the standard message" /> : null}
             {def && !def.message ? help(def.key === 'status_next' || def.key === 'idea_stage_next' ? 'Moves it to the stage after its current one, with the board’s approval and lock rules.' : def.key === 'buffer_draft' ? 'Uses the approved Final video and brand channels configured under Social post → Buffer drafts.' + (mappedChannels.length ? ' Current mappings: ' + mappedChannels.join(', ') + '.' : '') : def.key === 'buffer_publish' ? 'Posts the project’s Social post to the Buffer channels chosen in the project drawer.' : def.key === 'idea_research' ? 'Scores the idea and gathers sources, the same as Research in Ideas.' : 'Sends the run and its project to your n8n workflow.') : null}
+            {n.key === 'buffer_draft' && draftReasons ? (
+              <div role="group" aria-label={'Buffer draft readiness for ' + sampleRow.title} style={css('border: 1px solid ' + T.border + '; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px;')}>
+                <div style={css('font-size: 13px; font-weight: 600; color: ' + (draftReasons.length ? T.warnInk : T.ink3) + ';')}>{draftReasons.length ? sampleRow.title + ' needs ' + plural(draftReasons.length, 'fix', 'fixes') + ' before a draft' : sampleRow.title + ' is ready for a Buffer draft'}</div>
+                {draftReasons.map((x, i) => (
+                  <button key={x.control + i} type="button" className="wf-l" onClick={() => fixDraft(x.control)} style={css('min-height: 36px; border: 0; padding: 0; background: transparent; text-align: left; font-size: 13px; font-weight: 600; color: ' + T.link + '; text-decoration: underline;')}>{x.label}</button>
+                ))}
+              </div>
+            ) : null}
           </>
         ) : null}
         {n.type === 'task' ? (
@@ -1184,7 +1198,7 @@ export default function FlowBuilder({ D, A, row, onClose, onOpenDraft, goConnect
           </div>
           <div id="fb-left-panel" role="tabpanel" aria-labelledby={'fb-tab-' + left} style={css('flex: 1; min-height: 0; display: flex; flex-direction: column;')}>
             {left === 'setup' ? <section aria-label="Workflow setup" className="wf-sc" style={{padding:'4px 14px 16px',display:'grid',gap:10,overflow:'auto'}}>
-              {g.builderModel && <small>Automations Agent · {g.builderModel}</small>}
+              {g.builderModel && <small>Automations Agent · {(BUILDER_MODELS.find(m => m.model === g.builderModel) || {}).label || g.builderModel}</small>}
               {warns.map((item,i) => <button key={item.id+i} type="button" style={css(btn('ghost') + ' height:auto; padding:10px; flex-direction:column; align-items:flex-start; text-align:left; white-space:normal;')} onClick={()=>{
                 if (item.id === 'trigger') setPanel({name:'trigger'});
                 else if (item.id === 'end') setFinder({pathId:null,index:g.steps.length,afterKind:'trigger',afterTitle:trig.title});
@@ -1192,6 +1206,7 @@ export default function FlowBuilder({ D, A, row, onClose, onOpenDraft, goConnect
                   const found=locate(g,item.id);
                   if (found?.path) setPanel({name:'condition',step:found.split.id,path:found.path.id});
                   else if (found?.node && (item.title.startsWith('Connect ') || item.title === 'Set the Slack alerts channel') && actionById(found.node.key)?.needs) exitTo(()=>goConnect(actionById(found.node.key).needs));
+                  else if (found?.node?.key === 'buffer_draft' && item.title === 'Assign Buffer channels to brands' && sampleRow) exitTo(()=>goProject(sampleRow.job, 'brand'));
                   else setSel(item.id);
                 }
               }}><strong>{item.title}</strong><span style={{fontWeight:400}}>{item.body}</span></button>)}
@@ -1333,5 +1348,6 @@ export function FlowLayer({ D, A, open, review, back, set }) {
   if (!row) return null;
   return <FlowBuilder key={row.id} D={D} A={A} row={row} review={review} onOpenDraft={(saved) => set({ flowOpen: saved.id, flowReview: false })} onClose={() => leaveTo({})}
     goHub={(tab) => leaveTo(tab === 'connectors' ? { nav: 'auto', autoConn: true } : { nav: 'auto', autoTab: tab })}
-    goConnect={(provider) => leaveTo({ flowReturn: row.id, nav: 'workspace', wsTab: 'integ', integFocus: provider, integExpanded: provider })} />;
+    goConnect={(provider) => leaveTo({ flowReturn: row.id, nav: 'workspace', wsTab: 'integ', integFocus: provider, integExpanded: provider })}
+    goProject={(job, control) => leaveTo({ flowReturn: row.id, nav: 'projects', openJob: job, dTab: control === 'edit' ? 'details' : control === 'files' ? 'assets' : 'overview', dWide: false, dSocialOpen: true, draftFocus: control, menu: '' })} />;
 }
