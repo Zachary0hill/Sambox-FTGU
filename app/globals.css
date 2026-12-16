@@ -396,6 +396,19 @@ textarea:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px }
 .fb-recon-panel a { color: var(--link); }
 .fb-recon-notice { font-size: 14px; color: var(--muted); }
 .fb-recon-error { color: var(--red-ink); }
+/* Finance > Videos to pay (components/studio/EditorPayables.jsx) shares the reconciliation panel. */
+.fb-pay-group { display: grid; gap: 12px; min-width: 0; padding-top: 16px; border-top: 1px solid var(--border); }
+.fb-pay-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fb-recon-panel th.fb-pay-num { text-align: right; }
+.fb-pay-pill { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--chip-2); color: var(--ink-3); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.fb-pay-pill[data-state=unpaid] { background: var(--amber-soft); color: var(--amber-ink); }
+.fb-pay-pill[data-state=paid] { background: var(--green-soft); color: var(--green-ink); }
+.fb-pay-pill[data-state=blocked] { background: var(--red-soft); color: var(--red-ink); }
+.fb-pay-focus td { background: var(--amber-soft); }
+.fb-recon-panel button.fb-pay-link { min-height: 0; padding: 0; margin-inline-end: 10px; border: 0; background: none; color: var(--link); text-decoration: underline; }
+.fb-recon-panel button.fb-pay-primary { align-self: end; border-color: transparent; background: var(--inv); color: var(--inv-ink); font-weight: 600; }
+.fb-recon-panel button:disabled { opacity: 0.55; cursor: default; }
+.fb-pay-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .fb-recon-changed { margin-inline-start: 8px; color: var(--amber-ink); font-size: 12px; }
 
