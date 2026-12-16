@@ -77,6 +77,74 @@ export function statusFromMetadata(body: unknown, fieldName = 'Status'): string 
   return '';
 }
 
+// ---------- Board -> Frame.io ----------
+// Docs: https://developer.frame.io/platform/v4/api-reference/metadata/show (a select value carries field_options)
+//       https://developer.frame.io/platform/v4/api-reference/metadata/bulk-update (select values are written as [<option id>])
+export type EditStatus = 'assigned' | 'editing' | 'in_review' | 'needs_revision' | 'approved';
+// One line of the workspace's effective mapping (public.frame_status_pairs): a lower-case Frame.io label and the Edit
+// Status it means, null for Ignore.
+export type StatusPair = { signal: string; status: EditStatus | null };
+export type StatusOption = { id: string; label: string };
+export type StatusField = { fieldId: string; mutable: boolean; label: string; options: StatusOption[] };
+
+export const normLabel = (v: unknown) => (typeof v === 'string' ? v.trim().toLowerCase().replace(/\s+/g, ' ') : '');
+
+// The label written for each Edit Status when more than one Frame.io label maps to it (Approved and Delivered both
+// mean Approved). Assigned has none: a cut exists only once the edit is under way.
+export const PUSH_DEFAULTS: Partial<Record<EditStatus, string>> = {
+  editing: 'in progress', in_review: 'needs review', needs_revision: 'changes requested', approved: 'approved',
+};
+export const EDIT_LABEL: Record<EditStatus, string> = {
+  assigned: 'Assigned', editing: 'Editing', in_review: 'In Review', needs_revision: 'Needs Revision', approved: 'Approved',
+};
+
+// The Status field of one cut from GET .../files/{id}/metadata: its id, whether it can be written, the current label
+// and the options a select offers. Null when the file has no field of that name.
+export function readStatusField(body: unknown, fieldName = 'Status'): StatusField | null {
+  const data = body && typeof body === 'object' ? (body as { data?: { metadata?: unknown } }).data : null;
+  const list = data && Array.isArray(data.metadata) ? data.metadata : [];
+  const want = normLabel(fieldName) || 'status';
+  const field = list.find((m) => m && typeof m === 'object' && normLabel((m as { field_definition_name?: unknown }).field_definition_name) === want) as
+    { field_definition_id?: unknown; mutable?: unknown; field_options?: unknown } | undefined;
+  if (!field || !isUuid(field.field_definition_id)) return null;
+  const options = (Array.isArray(field.field_options) ? field.field_options : [])
+    .filter((o): o is { id: string; display_name: string } => !!o && typeof o === 'object' && isUuid((o as { id?: unknown }).id) && typeof (o as { display_name?: unknown }).display_name === 'string')
+    .map((o) => ({ id: o.id, label: o.display_name.trim() }));
+  return { fieldId: field.field_definition_id, mutable: field.mutable !== false, label: statusFromMetadata(body, fieldName), options };
+}
+
+// What a Frame.io label means on the board: an Edit Status, null for a label mapped to Ignore, undefined for one the
+// mapping does not know (including an empty status).
+export function statusOfLabel(pairs: StatusPair[], label: string): EditStatus | null | undefined {
+  const want = normLabel(label);
+  if (!want) return undefined;
+  const hit = pairs.find((p) => p.signal === want);
+  return hit ? hit.status : undefined;
+}
+
+// The Frame.io labels that mean this Edit Status, the default one first. "New version" is an upload, not a label.
+export function pushCandidates(pairs: StatusPair[], status: EditStatus): string[] {
+  const all = pairs.filter((p) => p.status === status && p.signal !== 'new version').map((p) => p.signal);
+  const first = PUSH_DEFAULTS[status];
+  return first && all.includes(first) ? [first, ...all.filter((s) => s !== first)] : all;
+}
+
+// The option to write for an Edit Status: the first candidate label the Status field offers. Null when none does.
+export function pushOption(pairs: StatusPair[], status: EditStatus, options: StatusOption[]): StatusOption | null {
+  for (const want of pushCandidates(pairs, status)) {
+    const hit = options.find((o) => normLabel(o.label) === want);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+// "changes requested" -> "Changes Requested", for messages.
+export const titleCase = (s: string) => s.replace(/\b\w/g, (c) => c.toUpperCase());
+
+// Body of PATCH /v4/accounts/{account}/projects/{project}/metadata/values: one select value on several cuts.
+export const statusWriteBody = (fileIds: string[], fieldId: string, optionId: string) =>
+  ({ data: { file_ids: fileIds, values: [{ field_definition_id: fieldId, value: [optionId] }] } });
+
 // Status mapping text from Settings: "Frame.io status=Edit status, ...". The database applies it
 // (app.frame_status_map); this only tells a Super Admin which lines it will not understand.
 export const EDIT_TARGETS = ['assigned', 'editing', 'in review', 'needs revision', 'approved', 'ignore'];
