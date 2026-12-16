@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import type { Secret, Config } from '../secrets';
 import type { ProviderModule } from './types';
+import { drainFramePushes, pushReadiness } from './frame-push';
 import { FRAME_EVENTS, isUuid, statusFromMetadata, statusMapProblems, webhookBody, webhookUrl, type FrameEvent } from './frame-utils';
 
 // Frame.io V4 API. Docs used:
@@ -72,9 +73,9 @@ export async function accessToken(workspaceId: string | null, secret: Secret): P
 }
 
 // ---------- API ----------
-type Call = { token: string; deadline?: number };
+export type Call = { token: string; deadline?: number };
 
-async function api<T = Record<string, unknown>>(c: Call, path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+export async function api<T = Record<string, unknown>>(c: Call, path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
   const left = c.deadline ? c.deadline - Date.now() : 15000;
   if (left <= 0) throw new FrameError('Frame.io took too long to answer.', 504);
   let res: Response;
@@ -88,7 +89,12 @@ async function api<T = Record<string, unknown>>(c: Call, path: string, init: { m
   } catch { throw new FrameError('Could not reach Frame.io.', 504); }
   if (res.status === 401) throw new FrameError('The Frame.io token is invalid or expired. Save a client ID, client secret and refresh token so the board can renew it.', 401);
   if (res.status === 403) throw new FrameError('This Frame.io credential cannot read that. Check the Adobe app and the Frame.io account access.', 403);
-  if (!res.ok) throw new FrameError('Frame.io returned HTTP ' + res.status + '.', res.status);
+  if (!res.ok) {
+    // Frame.io explains refused writes in errors[0].detail (a missing option, a read-only field); Settings shows it.
+    const body = (await res.json().catch(() => null)) as { errors?: { detail?: unknown }[] } | null;
+    const detail = body && Array.isArray(body.errors) && body.errors[0] && typeof body.errors[0].detail === 'string' ? ': ' + body.errors[0].detail.slice(0, 200) : '';
+    throw new FrameError('Frame.io returned HTTP ' + res.status + detail + '.', res.status);
+  }
   if (res.status === 204) return {} as T;
   return (await res.json().catch(() => ({}))) as T;
 }
@@ -177,7 +183,7 @@ type Hook = { key: string; id: string; accountId: string; workspaceId: string };
 
 // The Frame.io account and workspace the webhook belongs to: the ones in Settings, or the only ones the credential
 // can see. With several, the message lists them so a Super Admin can paste the right id.
-async function target(c: Call, config: Config): Promise<{ accountId: string; workspaceId: string }> {
+export async function target(c: Call, config: Config): Promise<{ accountId: string; workspaceId: string }> {
   let accountId = lower(str(config.accountId));
   if (!accountId) {
     const accounts = ((await api<{ data?: Named[] }>(c, '/accounts')).data || []).filter((a) => a && a.id);
@@ -240,12 +246,18 @@ const provider: ProviderModule = {
       return err instanceof Error ? err.message : String(err);
     }
   },
-  // "Sync" turns real-time updates on: it registers the webhook. Status itself always arrives by webhook.
+  // "Sync" turns real-time updates on: it registers the webhook, reports which board statuses can be written to
+  // Frame.io, and sends any board changes still waiting. Frame.io changes always arrive by webhook.
   async sync(ws, secret, config) {
     const c = { token: await accessToken(ws, secret) };
     const hooks = await ensureWebhook(ws, c, secret, config);
     const { count } = await supabaseAdmin().from('projects').select('id', { count: 'exact', head: true }).eq('workspace_id', ws).not('frame_project_id', 'is', null);
-    return { summary: hooks + ' ' + (count || 0) + ' project' + (count === 1 ? '' : 's') + ' linked to Frame.io.' };
+    const parts = [hooks, (count || 0) + ' project' + (count === 1 ? '' : 's') + ' linked to Frame.io.'];
+    parts.push(await pushReadiness(ws, c, config).catch((err) => 'Could not read the Frame.io Status field (' + (err instanceof Error ? err.message : String(err)) + ').'));
+    const sent = await drainFramePushes(ws).catch(() => null);
+    if (sent && sent.pushed) parts.push(sent.pushed + ' board change' + (sent.pushed === 1 ? '' : 's') + ' sent to Frame.io.');
+    if (sent && sent.problems.length) parts.push(sent.problems[0]);
+    return { summary: parts.join(' ') };
   },
 };
 export default provider;
