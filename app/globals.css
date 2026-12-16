@@ -429,6 +429,92 @@ textarea:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px }
 
 .fb-recon-changed { margin-inline-start: 8px; color: var(--amber-ink); font-size: 12px; }
 
+/* Finance > Videos to pay (components/studio/EditorPayables.jsx) */
+.fb-pay { gap: 20px; padding: 24px; }
+.fb-pay p { margin: 0; }
+.fb-pay-head { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; justify-content: space-between; }
+.fb-pay-head > div:first-child { display: grid; gap: 4px; min-width: 0; }
+.fb-pay-head p { font-size: 13px; color: var(--muted); }
+.fb-pay-month { display: inline-flex; align-items: stretch; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--surface-2); }
+.fb-recon-panel .fb-pay-month input, .fb-recon-panel .fb-pay-month button { border: 0; border-radius: 0; background: transparent; min-height: 36px; }
+.fb-recon-panel .fb-pay-month button { width: 36px; padding: 0; font-size: 18px; line-height: 1; color: var(--ink-3); }
+.fb-recon-panel .fb-pay-month button:not(:disabled):hover { background: var(--chip-2); color: var(--ink); }
+.fb-recon-panel .fb-pay-month input { border-inline: 1px solid var(--border); padding-inline: 12px; font-weight: 600; color-scheme: dark light; }
+.fb-pay-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.fb-pay-spacer { flex: 1; }
+.fb-pay-actions { display: inline-flex; gap: 8px; }
+.fb-recon-panel label.fb-pay-inline { display: inline-flex; align-items: center; gap: 8px; }
+.fb-recon-panel .fb-pay-tools select { min-width: 160px; }
+.fb-recon-panel button.fb-pay-secondary { min-height: 34px; padding: 6px 12px; background: var(--surface-2); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.fb-recon-panel button.fb-pay-secondary:not(:disabled):hover { border-color: var(--border-2, var(--border)); background: var(--chip-2); }
+.fb-pay-stats { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px !important; }
+.fb-pay-stat { display: grid; gap: 2px; align-content: start; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.fb-recon-panel .fb-pay-stat dt { font-size: 12px; }
+.fb-recon-panel .fb-pay-stat dd { margin: 2px 0 0; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.fb-recon-panel .fb-pay-stat dd.fb-pay-stat-note { margin: 0; font-size: 12px; font-weight: 400; color: var(--muted); letter-spacing: 0; }
+.fb-pay-stat[data-tone=accent] { border-color: color-mix(in srgb, var(--link) 40%, var(--border)); background: color-mix(in srgb, var(--link) 7%, var(--surface-2)); }
+.fb-pay-callout { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--amber-ink) 30%, var(--border)); border-radius: 12px; background: var(--amber-soft); font-size: 13px; }
+.fb-pay-callout > div { flex: 1 1 260px; display: grid; gap: 2px; min-width: 0; }
+.fb-pay-callout strong { color: var(--ink); font-size: 13px; }
+.fb-pay-callout p { color: var(--ink-3); }
+.fb-pay-callout-mark { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--amber-ink); color: var(--surface); font-size: 12px; font-weight: 800; }
+.fb-pay-callout[data-tone=info] { border-color: color-mix(in srgb, var(--blue-ink) 30%, var(--border)); background: var(--blue-soft); }
+.fb-pay-callout[data-tone=info] .fb-pay-callout-mark { background: var(--blue-ink); }
+.fb-pay-group { gap: 14px; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.fb-pay-group-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.fb-pay-avatar { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--chip-2); color: var(--ink); font-size: 13px; font-weight: 700; }
+.fb-pay-group-title { flex: 1 1 200px; display: grid; gap: 2px; min-width: 0; }
+.fb-pay-group-title p { font-size: 12px; color: var(--muted); }
+.fb-pay-group-total { display: grid; justify-items: end; gap: 2px; }
+.fb-pay-group-total span { font-size: 12px; color: var(--muted); }
+.fb-pay-group-total strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+.fb-pay-group-total em { font-size: 13px; font-style: normal; color: var(--muted); }
+.fb-pay-terms { display: flex !important; flex-wrap: wrap; gap: 8px 24px !important; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); }
+.fb-recon-panel .fb-pay-terms dt { font-size: 11px; }
+.fb-recon-panel .fb-pay-terms dd { margin: 2px 0 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.fb-recon-panel .fb-pay-table { font-size: 13px; }
+.fb-recon-panel .fb-pay-table th { padding: 8px 10px; font-size: 12px; font-weight: 500; color: var(--muted); white-space: nowrap; }
+.fb-recon-panel .fb-pay-table td { padding: 10px; vertical-align: middle; }
+.fb-recon-panel .fb-pay-table tbody tr:last-child td { border-bottom: 0; }
+.fb-pay-table tbody tr:hover td { background: var(--surface-2); }
+.fb-recon-panel .fb-pay-table th.fb-pay-check, .fb-recon-panel .fb-pay-table td.fb-pay-check { width: 28px; padding-inline-end: 0; }
+.fb-recon-panel .fb-pay-check input { margin: 0; width: 16px; height: 16px; accent-color: var(--link); }
+.fb-pay-video { display: grid; gap: 3px; min-width: 260px; }
+.fb-recon-panel .fb-pay-video a { color: var(--ink); font-weight: 500; text-decoration: none; }
+.fb-recon-panel .fb-pay-video a:hover { color: var(--link); text-decoration: underline; }
+.fb-pay-video code { justify-self: start; padding: 1px 6px; border-radius: 5px; background: var(--chip-2); color: var(--ink-3); font-size: 11px; }
+.fb-pay-when { white-space: nowrap; }
+.fb-pay-when span, .fb-pay-when small { display: block; }
+.fb-pay-when small { font-size: 12px; color: var(--muted); }
+.fb-pay-dim { color: var(--muted); }
+.fb-pay-pill::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-inline-end: 6px; border-radius: 50%; background: currentColor; vertical-align: 1px; }
+.fb-pay-pill[data-state=on_payout] { background: var(--blue-soft); color: var(--blue-ink); }
+.fb-pay-bar { display: flex !important; flex-wrap: wrap; align-items: end; gap: 12px !important; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.fb-pay-bar-sum { flex: 1 1 200px; display: grid; gap: 2px; align-self: center; }
+.fb-pay-bar-sum strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+.fb-pay-bar-sum span { font-size: 12px; color: var(--muted); }
+.fb-pay-bar label { font-size: 12px; }
+.fb-pay-bar-note { flex-basis: 100%; font-size: 12px; color: var(--muted); }
+.fb-pay-empty { font-size: 13px; color: var(--muted); }
+.fb-pay-empty-state { display: grid; gap: 4px; justify-items: center; padding: 40px 16px; border: 1px dashed var(--border); border-radius: 14px; text-align: center; }
+.fb-pay-empty-state p { font-size: 13px; color: var(--muted); }
+.fb-pay-loading { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.fb-pay-skel { height: 78px; border-radius: 12px; background: linear-gradient(90deg, var(--surface-2), var(--chip-2), var(--surface-2)); background-size: 200% 100%; animation: fbPaySkel 1.2s ease-in-out infinite; }
+@keyframes fbPaySkel { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .fb-pay-skel { animation: none; } }
+@media (max-width: 639px) {
+  .fb-pay { padding: 16px; }
+  .fb-pay-month { width: 100%; }
+  .fb-recon-panel .fb-pay-month input { flex: 1; min-width: 0; }
+  .fb-pay-tools .fb-pay-inline { flex: 1 1 100%; }
+  .fb-recon-panel .fb-pay-tools select { flex: 1; min-width: 0; }
+  .fb-pay-spacer { display: none; }
+  .fb-pay-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fb-pay-group { padding: 12px; }
+  .fb-pay-bar label, .fb-recon-panel .fb-pay-bar button.fb-pay-primary { flex: 1 1 100%; }
+  .fb-recon-panel .fb-pay-bar button.fb-pay-primary { justify-self: stretch; min-height: 44px; }
+}
+
 .idea-handoff-dialog { width:min(620px,calc(100vw - 32px)); max-height:85dvh; overflow:auto; padding:24px; border:1px solid var(--border); border-radius:16px; background:var(--surface); color:var(--ink); overflow-wrap:anywhere; }
 .idea-handoff-dialog::backdrop { background:rgb(0 0 0 / 38%); }
 .idea-handoff-dialog header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
