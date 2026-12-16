@@ -35,9 +35,9 @@ import AiUsage from './AiUsage';
 import IdeaRules from './IdeaRules';
 import IdeaAutomations from './IdeaAutomations';
 import IdeaConvert from './IdeaConvert';
-import { ArchiveProjectLink, HandoffPreview, HistoricalHandoffs, SendToProduction } from './IdeaHandoffs';
+import { ArchiveProjectLink, HandoffPreview, SendToProduction } from './IdeaHandoffs';
 import IdeaResearch from './IdeaResearch';
-import { IdeasToolbar, CoverNotice, IdeasBoard, IdeaDialog, IDEA_SCRIM, IDEA_DLG, IDEA_MAIN, IDEA_TOP, IDEA_SCROLL, IDEA_FOOT, IDEA_SIDE, IDEA_CRUMB, IDEA_LABEL, IDEA_PILL, IDEA_BTN, IDEA_ICONB } from './IdeasBoard';
+import { IdeasToolbar, CoverNotice, OriginTag, IdeasBoard, IdeaDialog, IDEA_SCRIM, IDEA_DLG, IDEA_MAIN, IDEA_TOP, IDEA_SCROLL, IDEA_FOOT, IDEA_SIDE, IDEA_CRUMB, IDEA_LABEL, IDEA_PILL, IDEA_BTN, IDEA_ICONB } from './IdeasBoard';
 
 // Edit idea form: fields sit on the dialog the way the details view's boxes do.
 const IE_GROUP = 'display: flex; flex-direction: column; gap: 6px;';
@@ -46,11 +46,14 @@ const IE_SIDE_LABEL = 'margin: 0; font-size: 13px; color: var(--ink-3);';
 import BrandEditor from './BrandEditor';
 import Dropdown from './Dropdown';
 import SocialIcon, { TextLogo } from './SocialIcon';
-import { RichText, Thinking, Steps, MsgActions, ModelPicker, ModeToggle, GearButton, AiSettings, ChatScroll } from './ChatKit';
+import { ModelPicker, ModeToggle, GearButton, AiSettings, ChatScroll } from './ChatKit';
+import ChatMessages from './ChatMessages';
+import MobileView, { hasPhoneScreen } from './mobile/MobileView';
+import { TabBar } from './mobile/ui';
 
 export default function StudioView({ V }) {
   return (
-    <div data-studio-root="" style={css(V.rootStyle)} onClickCapture={(e) => { const a = e.target.closest && e.target.closest('a[href="#"]'); if (a) e.preventDefault(); }}>
+    <div data-studio-root="" className={V.phone ? 'm-phone' : undefined} style={css(V.rootStyle)} onClickCapture={(e) => { const a = e.target.closest && e.target.closest('a[href="#"]'); if (a) e.preventDefault(); }}>
       {/* app: Dev Notes floating dock for the team (press N, or Dev notes in the sidebar) */}
       {V.devNotes}
       {V.flowLayer}
@@ -103,7 +106,9 @@ export default function StudioView({ V }) {
         </>
       ) : null}
       {" "}
-      <div style={css("flex: 1 0 auto; display: flex; align-items: stretch; margin: 16px; background: var(--surface); border: 1px solid var(--card-border); border-radius: 28px; box-shadow: var(--card-shadow)")}>
+      {/* app: phone layout below 768px (components/studio/mobile). The desktop frame stays mounted but hidden (.m-desk) so its dialogs keep working on a phone screen. */}
+      {hasPhoneScreen(V) ? <MobileView V={V} /> : null}
+      <div className={hasPhoneScreen(V) ? 'm-desk' : undefined} style={css("flex: 1 0 auto; display: flex; align-items: stretch; margin: 16px; background: var(--surface); border: 1px solid var(--card-border); border-radius: 28px; box-shadow: var(--card-shadow)")}>
         <aside className="fb-side" aria-label="App navigation" style={css(V.sideStyle)}>
           <div style={css("position: sticky; top: 0; z-index: 35; height: calc(100vh - 32px); min-height: 560px; display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto")}>
             <div style={css(V.sideHead)}>
@@ -1939,119 +1944,7 @@ export default function StudioView({ V }) {
                     <>
                       {/* app: ChatScroll follows the newest text unless the member scrolled up */}
                       <ChatScroll chatKey={V.chat.subtitle} style={css("flex: 1 1 auto; min-height: 0; max-height: calc(100vh - 290px); overflow-y: auto; padding: 28px 24px 12px; box-sizing: border-box")}>
-                        <ol aria-label="Conversation" aria-live="polite" aria-busy={V.chat.busy ? 'true' : 'false'} style={css("max-width: 760px; margin: 0 auto; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 24px")}>
-                          {(V.chat.msgs || []).map((mg, mg__i) => (
-                            <Fragment key={mg__i}>
-                              <li style={css(mg.wrapStyle)}>
-                                {mg.isUser ? (
-                                  <>
-                                    <p style={css("margin: 0; max-width: 520px; padding: 12px 16px; border-radius: 18px 18px 4px 18px; background: var(--chip-2); font-size: 15px; line-height: 1.5; color: var(--ink)")}>{mg.text}</p>
-                                  </>
-                                ) : null}
-                                {" "}
-                                {mg.isAi ? (
-                                  <>
-                                    <span aria-hidden="true" style={css(V.chat.markSm)}>
-                                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                        <path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4zM19 17l.8 2.2L22 20l-2.2.8L19 23l-.8-2.2L16 20l2.2-.8z"></path>
-                                      </svg>
-                                    </span>
-                                    {" "}
-                                    <div className={mg.isLast ? 'fb-aimsg fb-aimsg-last' : 'fb-aimsg'} style={css("flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px")}>
-                                      {/* app: model replies: Thinking block, tool steps, then the reply as light markdown (ChatKit.jsx) */}
-                                      {mg.thinking ? <Thinking t={mg.thinking} /> : null}
-                                      {mg.steps.length ? <Steps steps={mg.steps} /> : null}
-                                      {mg.waiting ? <p className="fb-shimmer" style={css("margin: 6px 0 0; font-size: 15px; font-weight: 600")}>{mg.waiting}</p> : null}
-                                      {mg.rich ? <RichText text={mg.rich} live={mg.live} /> : null}
-                                      {/* app: rule-based replies keep the single paragraph */}
-                                      {mg.text ? <p style={css("margin: 0; font-size: 15px; line-height: 1.6; color: var(--ink-2)")}>{mg.text}</p> : null}
-                                      {(mg.blocks || []).map((bk, bk__i) => (
-                                        <Fragment key={'bk' + bk__i}>
-                                          {bk.isList ? (
-                                            <ul style={css(bk.style)}>
-                                              {(bk.items || []).map((li, li__i) => (<li key={li__i}>{li}</li>))}
-                                            </ul>
-                                          ) : (
-                                            <p style={css(bk.style)}>{bk.text}</p>
-                                          )}
-                                        </Fragment>
-                                      ))}
-                                      {/* app: assistant proposals; only the member's click on the button creates anything */}
-                                      {(mg.cards || []).map((pc, pc__i) => (
-                                        <section key={'pc' + pc__i} aria-label={pc.kindLabel + ': ' + pc.title} style={css(pc.cardStyle)}>
-                                          <span style={css("font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted-2)")}>{pc.kindLabel}</span>
-                                          <span style={css("font-size: 15px; font-weight: 600; line-height: 1.4; color: var(--ink); overflow-wrap: anywhere")}>{pc.title}</span>
-                                          {pc.fields.length ? (
-                                            <dl style={css("margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; font-size: 13px; line-height: 1.4")}>
-                                              {pc.fields.map((f, f__i) => (
-                                                <Fragment key={f__i}>
-                                                  <dt style={css("color: var(--muted-2)")}>{f.label}</dt>
-                                                  <dd style={css("margin: 0; color: var(--ink-2); overflow-wrap: anywhere")}>{f.value}</dd>
-                                                </Fragment>
-                                              ))}
-                                            </dl>
-                                          ) : null}
-                                          {pc.hasLines ? (
-                                            <ul style={css("margin: 0; padding: 0 0 0 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 1.45; color: var(--ink-2); overflow-wrap: anywhere")}>
-                                              {pc.lines.map((ln, ln__i) => (<li key={ln__i}>{ln}</li>))}
-                                            </ul>
-                                          ) : null}
-                                          <div style={css("display: flex; align-items: center; gap: 12px; flex-wrap: wrap")}>
-                                            {pc.href ? <a href={pc.href} style={css(pc.btnStyle)}>{pc.btnLabel}</a> : <button type="button" onClick={pc.act} disabled={pc.disabled} aria-disabled={pc.disabled ? 'true' : 'false'} style={css(pc.btnStyle)}>{pc.btnLabel}</button>}
-                                            <span style={css("font-size: 12px; color: var(--muted-2)")}>{pc.note}</span>
-                                          </div>
-                                        </section>
-                                      ))}
-                                      {" "}
-                                      {mg.hasItems ? (
-                                        <>
-                                          <div style={css("display: flex; flex-direction: column; border: 1px solid var(--line-3); border-radius: 16px; background: var(--surface); overflow: hidden")}>
-                                            {(mg.items || []).map((it, it__i) => (
-                                              <Fragment key={it__i}>
-                                                <button type="button" className="row" onClick={it.open} aria-label={it.aria} style={css(it.rowStyle)}>
-                                                  <span style={css("flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px")}>
-                                                    <span style={css("font-size: 14px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis")}>{it.title}</span>
-                                                    {" "}
-                                                    <span style={css("font-size: 12px; font-weight: 400; color: var(--muted-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis")}>{it.meta}</span>
-                                                  </span>
-                                                  {" "}
-                                                  <span style={css(it.tagStyle)}>{it.tag}</span>
-                                                  {" "}
-                                                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--muted-2)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={css("flex: none")}>
-                                                    <path d="M9 18l6-6-6-6"></path>
-                                                  </svg>
-                                                </button>
-                                              </Fragment>
-                                            ))}
-                                          </div>
-                                        </>
-                                      ) : null}
-                                      {" "}
-                                      {mg.hasBullets ? (
-                                        <>
-                                          <ul style={css("margin: 0; padding: 0 0 0 18px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 1.55; color: var(--ink-2)")}>
-                                            {(mg.bullets || []).map((bl, bl__i) => (
-                                              <Fragment key={bl__i}>
-                                                <li>{bl}</li>
-                                              </Fragment>
-                                            ))}
-                                          </ul>
-                                        </>
-                                      ) : null}
-                                      {" "}
-                                      {mg.hasFoot ? (
-                                        <>
-                                          <p style={css("margin: 0; font-size: 14px; color: var(--muted)")}>{mg.foot}</p>
-                                        </>
-                                      ) : null}
-                                      {mg.actions ? <MsgActions a={mg.actions} /> : null}
-                                    </div>
-                                  </>
-                                ) : null}
-                              </li>
-                            </Fragment>
-                          ))}
-                        </ol>
+                        <ChatMessages V={V} />
                       </ChatScroll>
                       {" "}
                       <div style={css("flex: none; padding: 12px 24px 24px; display: flex; flex-direction: column; align-items: center; gap: 8px")}>
@@ -3226,9 +3119,10 @@ export default function StudioView({ V }) {
                     ) : null}
                     {" "}
                     {/* app: browsing toolbar and cover notice (handoff/ideas-research-handoff-2026-11-19 § IdeasToolbar, CoverNotice) */}
-                    <div style={css("display: flex; flex-direction: column; gap: 12px")}>
+                    {/* app: view switch, two-row toolbar and Quick add (handoff/ideas-research-views-handoff-2026-12-14) */}
+                    <div style={css("display: flex; flex-direction: column; gap: 16px")}>
                       <IdeasToolbar t={V.ids.tb} />
-                      {V.ids.historicalReview && <HistoricalHandoffs {...V.ids.historicalReview} />}
+                      {V.ids.quick ? <IdeaQuickAdd q={V.ids.quick} /> : null}
                       {V.ids.isBoard && V.ids.tb.search.noMatches ? (
                         <p style={css("margin: 0; font-size: 13px; color: var(--muted)")}>No ideas match this search. Try fewer keywords or adjust your filters.</p>
                       ) : null}
@@ -3246,31 +3140,34 @@ export default function StudioView({ V }) {
                     ) : null}
                     {" "}
                     {/* app: drag a box over the cards or rows to check them (IdeaMarquee) */}
-                    {V.ids.isGallery || V.ids.isList ? (
+                    {V.ids.isGallery || V.ids.isReels || V.ids.isList ? (
                     <IdeaMarquee on={V.ids.selectable} selected={V.ids.selIds} onSelect={V.ids.setSel}>
+                    {/* app: Grid, 16:9 covers four across (handoff 2026-12-14 § GridCard) */}
                     {V.ids.isGallery ? (
-                      <div className={V.ids.selecting ? "fb-selecting" : undefined} style={css("display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 32px 24px")}>
+                      <div className={V.ids.selecting ? "fb-selecting" : undefined} style={css("display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 28px 24px")}>
                         {(V.ids.cards || []).map((ic2) => (
                           <div key={ic2.id} data-idea-id={ic2.id} className={"fb-ycard" + (ic2.selected ? " fb-ysel-on" : "")} style={css("position: relative; min-width: 0")}>
-                          <button type="button" className="fb-yt" onClick={ic2.open} aria-label={ic2.aria} style={css("display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 0; border: 0; background: transparent; text-align: left; color: inherit; cursor: pointer; letter-spacing: normal; line-height: 1.3; font-weight: 400")}>
-                            <span className="fb-yt-thumb" style={css(ic2.thumbStyle)}>
-                              <span className="fb-ypri" style={css("position: absolute; top: 12px; left: 12px; right: 12px; display: flex; align-items: center; gap: 6px")}>
+                          <button type="button" className="fb-yt" onClick={ic2.open} aria-label={ic2.aria} style={css("display: flex; flex-direction: column; gap: 12px; width: 100%; min-width: 0; padding: 0; border: 0; background: transparent; text-align: left; color: inherit; cursor: pointer; letter-spacing: normal; line-height: 1.3; font-weight: 400")}>
+                            <span className="fb-yt-thumb" role={ic2.coverLabel ? "img" : undefined} aria-label={ic2.coverLabel || undefined} style={css(ic2.thumbStyle)}>
+                              <span className="fb-ypri ir-ypri-g" style={css("position: absolute; top: 10px; right: 10px; display: flex; align-items: center; gap: 6px")}>
+                                {ic2.f.origin ? <OriginTag c={ic2} overlay={!ic2.noCover} plain={ic2.noCover} /> : null}
                                 {ic2.f.priority ? <span style={css(ic2.priStyle)}>{ic2.pri}</span> : null}
-                                {ic2.fromResearch ? <span style={css("display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; border-radius: 7px; background: rgba(255,255,255,0.92); color: #111111; font-size: 11px; font-weight: 700")}><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M21 21l-4.3-4.3"></path></svg>Research</span> : null}
+                                {ic2.fromResearch && !ic2.f.origin ? <span style={css("display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; border-radius: 7px; background: rgba(255,255,255,0.92); color: #111111; font-size: 11px; font-weight: 700")}><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M21 21l-4.3-4.3"></path></svg>Research</span> : null}
                               </span>
                               <Hook b={ic2} />
-                              <span style={css("position: absolute; right: 12px; top: 12px; display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 8px; background: rgba(17,17,17,0.76); color: #FFFFFF; font-family: var(--font-main); font-size: 12px; font-weight: 600; white-space: nowrap")}>{ic2.badge}</span>
+                              {ic2.f.stage ? <span style={css("position: absolute; right: 10px; top: 10px; display: inline-flex; align-items: center; height: 24px; box-sizing: border-box; padding: 0 9px; border-radius: 7px; background: " + (ic2.noCover ? "var(--surface)" : "color-mix(in srgb, var(--surface) 94%, transparent)") + "; color: var(--ink); font-family: var(--font-main); font-size: 12px; font-weight: 700; white-space: nowrap")}>{ic2.stage}</span> : null}
+                              {ic2.noCover ? <NoCoverLabel /> : null}
                             </span>
-                            <span style={css("display: flex; align-items: flex-start; gap: 12px")}>
-                              <span aria-hidden="true" style={css(ic2.avatarStyle)}>{ic2.initials}</span>
-                              <span style={css("flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px")}>
+                            <span style={css("display: flex; align-items: flex-start; gap: 10px")}>
+                              <span role="img" aria-label={ic2.ownerLabel} title={ic2.ownerLabel} style={css(ic2.avatarStyle)}>{ic2.ownerIni}</span>
+                              <span style={css("flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px")}>
                                 <span style={css(ic2.titleStyle)}>{ic2.title}</span>
-                                <span style={css("display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 13px; color: var(--muted)")}>
-                                  {ic2.f.stage ? <span style={css("display: inline-flex; align-items: center; gap: 6px; color: var(--ink-3)")}><span aria-hidden="true" style={css(ic2.dot)}></span>{ic2.status}</span> : null}
+                                <span style={css("display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; font-size: 13px; line-height: 1.5; color: var(--muted)")}>
+                                  {ic2.f.brand ? <span style={css("display: inline-flex; align-items: center; gap: 6px; color: var(--ink-3)")}><span aria-hidden="true" style={css(ic2.brandDot)}></span>{ic2.brand}</span> : null}
                                   {ic2.metaText.map((m) => <span key={m}>{m}</span>)}
                                 </span>
                               </span>
-                              {ic2.showRec ? <span style={css(ic2.recStyle)}>{ic2.rec}</span> : ic2.showScore ? <span style={css(ic2.scoreStyle)} title="Score"><span style={css("position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)")}>Score </span>{ic2.score}</span> : null}
+                              {ic2.showRec ? <span style={css(ic2.recStyle)}>{ic2.rec}</span> : ic2.showScore ? <span style={css(ic2.chipScoreStyle)} title="Score"><span style={css("position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)")}>Score </span>{ic2.score}</span> : null}
                             </span>
                           </button>
                           <ArchiveProjectLink project={ic2.archiveProject} />
@@ -3280,6 +3177,13 @@ export default function StudioView({ V }) {
                           <span className="fb-yt-acts">{ic2.acts.map((a) => <button key={a.label} type="button" onClick={a.pick}>{a.label}</button>)}</span>
                           </div>
                         ))}
+                      </div>
+                    ) : null}
+                    {/* app: Reels, 9:16 covers, six across at 1600 and never more (handoff 2026-12-14 § ReelCard). The live content column
+                        is narrower than the artboard's, so the card minimum is 180px, not 190. */}
+                    {V.ids.isReels ? (
+                      <div className={V.ids.selecting ? "fb-selecting" : undefined} style={css("display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(180px, calc((100% - 60px) / 6))), 1fr)); gap: 12px")}>
+                        {(V.ids.cards || []).map((rc) => <ReelCard key={rc.id} c={rc} />)}
                       </div>
                     ) : null}
                     {V.ids.isList ? (
@@ -3306,6 +3210,7 @@ export default function StudioView({ V }) {
                     </IdeaMarquee>
                     ) : null}
                     {V.ids.isBoard ? <IdeasBoard b={V.ids.board} /> : null}
+                    {V.ids.isIg ? <IgGrid g={V.ids.ig} /> : null}
                     {V.ids.isEmpty ? (
                       <div style={css("display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 64px 16px; border: 1px dashed var(--border-2); border-radius: 20px; text-align: center")}>
                         <p style={css("margin: 0; font-size: 16px; font-weight: 600; color: var(--ink)")}>{V.ids.tb.search.noMatches ? 'No ideas match this search' : 'Nothing in this view'}</p>
@@ -5343,6 +5248,8 @@ export default function StudioView({ V }) {
           ) : null}
         </main>
       </div>
+      {/* app: sections without a phone screen yet keep the desktop page, with the tab bar pinned under it */}
+      {V.phone && !hasPhoneScreen(V) ? <><div className="m-tabbar-space" aria-hidden="true"></div><TabBar V={V} fixed /></> : null}
     </div>
   );
 }
@@ -5612,7 +5519,7 @@ function IdeaRow({ r, dd, edge }) {
         <label className="fb-lsel-hit"><input type="checkbox" className="fb-lsel" checked={r.selected} onChange={r.toggleSel} aria-label={r.selLabel} /></label>
       </td>
       <td style={css("padding: 10px 16px; border-bottom: 1px solid var(--line)")}>
-        <button type="button" onClick={r.open} aria-label={r.aria} style={css("display: flex; align-items: center; gap: 12px; padding: 0; border: 0; background: transparent; text-align: left; letter-spacing: normal; color: var(--ink); cursor: pointer")}>
+        <button type="button" onClick={r.open} aria-label={r.aria} style={css("display: flex; align-items: center; gap: 12px; min-width: 300px; padding: 0; border: 0; background: transparent; text-align: left; letter-spacing: normal; color: var(--ink); cursor: pointer")}>
           <span aria-hidden="true" style={css(r.miniThumb)}></span><span style={css("display: grid; gap: 2px")}><span style={css("font-weight: 600; line-height: 1.35")}>{r.title}</span>{r.hookLine ? <span style={css("font-size: 12px; color: var(--muted)")}>{r.hookLine}</span> : null}</span>
         </button>
         <ArchiveProjectLink project={r.archiveProject} />
@@ -5620,6 +5527,7 @@ function IdeaRow({ r, dd, edge }) {
       {r.f.brand ? <td style={css("padding: 10px 16px; border-bottom: 1px solid var(--line); color: var(--ink-3); white-space: nowrap")}>{r.brand}</td> : null}
       {r.f.type ? <td style={css("padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap")}>{r.canCell ? <span style={css("display: inline-flex; align-items: center; gap: 2px")}><span aria-hidden="true" style={css(r.typeDot)}></span><DD d={dd[r.cellType]} className="fb-cell" /></span> : <span style={css(r.typeStyle)}>{r.type}</span>}</td> : null}
       {r.f.stage ? <td style={css("padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap")}><span style={css("display: inline-flex; align-items: center; gap: 2px")}><span aria-hidden="true" style={css(r.dot)}></span>{r.canStage ? <DD d={dd[r.cellStage]} className="fb-cell" /> : <span style={css("padding: 0 8px")}>{r.status}</span>}</span></td> : null}
+      {r.f.origin ? <td style={css("padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 13px; white-space: nowrap")}><OriginTag c={r} /></td> : null}
       {r.f.priority ? <td style={css("padding: 10px 16px; border-bottom: 1px solid var(--line)")}><span style={css(r.priStyle)}>{r.pri}</span></td> : null}
       {r.f.score ? <td style={css("padding: 10px 16px; border-bottom: 1px solid var(--line)")}><span style={css(r.smallScoreStyle)}>{r.score}</span></td> : null}
       {r.f.rec ? <td style={css("padding: 10px 16px; border-bottom: 1px solid var(--line); white-space: nowrap")}>{r.rec ? <span style={css(r.recStyle)}>{r.rec}</span> : '–'}</td> : null}
@@ -5665,6 +5573,7 @@ function IdeaGroup({ g, dd, colSpan, f }) {
               </span>
             </td>
           ) : null}
+          {f.origin ? <td style={css(cell)}></td> : null}
           {f.priority ? <td style={css(cell)}></td> : null}
           {f.score ? <td style={css(cell)}><span title="Average score" style={css(g.avgStyle)}>{g.avgScore}</span> <span style={css("font-size: 11px")}>avg</span></td> : null}
           {f.rec ? <td style={css(cell)}>{g.pursue}</td> : null}
@@ -5675,6 +5584,132 @@ function IdeaGroup({ g, dd, colSpan, f }) {
         </tr>
       )}
     </tbody>
+  );
+}
+
+// ---------- Ideas views (handoff/ideas-research-views-handoff-2026-12-14): Quick add, Reels, IG Grid ----------
+const IV_SR = "position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap";
+const IV_INPUT = "width: 100%; height: 40px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); font-family: inherit; font-size: 14px; color: var(--ink)";
+
+// Capture an idea from three fields. Enter in any of them adds it; an empty title keeps Add idea off.
+function IdeaQuickAdd({ q }) {
+  return (
+    <div style={css("display: flex; flex-direction: column; gap: 6px")}>
+      <div role="group" aria-label="Quick add" style={css("display: flex; flex-wrap: wrap; align-items: center; gap: 8px; box-sizing: border-box; padding: 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2)")}>
+        <span style={css("flex: none; display: inline-flex; align-items: center; gap: 8px; padding: 0 8px 0 6px; font-size: 13px; font-weight: 700; color: var(--ink); white-space: nowrap")}>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={css("flex: none")}><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1.1 2.2h5c.1-1 .5-1.7 1.1-2.2A6 6 0 0 0 12 3z"></path></svg>
+          Quick add
+        </span>
+        <div className="fb-field" style={css("flex: 2 1 200px; min-width: 160px; display: flex; border-radius: 10px")}>
+          <label htmlFor="qa-title" style={css(IV_SR)}>New idea title</label>
+          <input id="qa-title" type="text" autoComplete="off" placeholder="New idea title" value={q.title} onChange={q.onTitle} onPaste={q.onTitlePaste} onKeyDown={q.onKey} style={css(IV_INPUT)} />
+        </div>
+        <div className="fb-field" style={css("position: relative; flex: 1.4 1 180px; min-width: 160px; display: flex; align-items: center; border-radius: 10px")}>
+          <span aria-hidden="true" style={css("position: absolute; left: 12px; display: inline-flex; color: var(--muted); pointer-events: none")}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"></path><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg>
+          </span>
+          <label htmlFor="qa-link" style={css(IV_SR)}>Reference link</label>
+          <input id="qa-link" type="text" inputMode="url" autoComplete="off" placeholder="Reference link" value={q.link} onChange={q.onLink} onKeyDown={q.onKey} aria-invalid={q.err ? "true" : undefined} aria-describedby={q.err ? "qa-err" : undefined} style={css(IV_INPUT + "; padding-left: 36px")} />
+        </div>
+        <div className="fb-field" style={css("flex: 2 1 200px; min-width: 160px; display: flex; border-radius: 10px")}>
+          <label htmlFor="qa-hook" style={css(IV_SR)}>Hook</label>
+          <input id="qa-hook" type="text" autoComplete="off" maxLength={24} placeholder="Hook" value={q.hook} onChange={q.onHook} onKeyDown={q.onKey} style={css(IV_INPUT)} />
+        </div>
+        <button type="button" className="ir-qa-add" disabled={!q.canAdd} aria-busy={q.busy ? "true" : undefined} onClick={q.add}
+          style={css("flex: none; display: inline-flex; align-items: center; gap: 7px; height: 40px; box-sizing: border-box; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 600; letter-spacing: normal; white-space: nowrap; cursor: " + (q.canAdd ? "pointer" : "default; opacity: 0.45"))}>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={css("flex: none")}><path d="M12 5v14M5 12h14"></path></svg>
+          Add idea
+        </button>
+      </div>
+      {q.err ? <p id="qa-err" role="alert" style={css("margin: 0; padding: 0 4px; font-size: 13px; color: var(--red-ink)")}>{q.err}</p> : null}
+    </div>
+  );
+}
+
+// "NO COVER" in the bottom-left corner of a neutral tile (Grid and IG Grid).
+function NoCoverLabel() {
+  return <span style={css("position: absolute; left: 12px; bottom: 10px; font-family: var(--font-main); font-size: 11px; font-weight: 700; line-height: 1.2; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted)")}>No cover</span>;
+}
+
+// Stage name with the lane's dot (handoff § StageChip).
+function StageChip({ c }) {
+  return (
+    <span style={css("display: inline-flex; align-items: center; gap: 6px; height: 24px; box-sizing: border-box; padding: 0 9px; border-radius: 7px; font-size: 12px; font-weight: 700; white-space: nowrap; " + c.stageChip)}>
+      <span aria-hidden="true" style={css(c.stageDot)}></span>{c.stage}
+    </span>
+  );
+}
+
+// One idea in Reels: a 9:16 cover over the title, stage, brand and owner. The title button covers the whole card.
+function ReelCard({ c }) {
+  return (
+    <div data-idea-id={c.id} className={"fb-ycard" + (c.selected ? " fb-ysel-on" : "")} style={css("position: relative; min-width: 0; display: flex")}>
+      <article className="ir-reel fb-card" style={css("position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); overflow: hidden")}>
+        <div role={c.coverLabel ? "img" : undefined} aria-label={c.coverLabel || undefined} style={css(c.thumbStyle + " flex: none;")}>
+          <Hook b={c} />
+          {c.f.origin ? <span className="fb-ypri ir-ypri-r" style={css("position: absolute; top: 8px; display: inline-flex")}><OriginTag c={c} overlay={!c.noCover} plain={c.noCover} /></span> : null}
+        </div>
+        {c.canGenCover ? (
+          <div style={css("position: relative; height: 0")}>
+            <button type="button" className="ir-reel-gen" disabled={c.genBusy} aria-label={c.genLabel + " for " + c.title} onClick={c.genCover}
+              style={css("position: absolute; z-index: 1; left: 8px; right: 8px; bottom: 8px; height: 32px; padding: 0 10px; border: 1px solid var(--border-3); border-radius: 8px; background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 600; letter-spacing: normal; cursor: " + (c.genBusy ? "default; opacity: 0.6" : "pointer"))}>{c.genLabel}</button>
+          </div>
+        ) : null}
+        <div style={css("flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 12px")}>
+          <h3 style={css("margin: 0; font-size: 14px; line-height: 19px; font-weight: 600")}>
+            <button type="button" className="ir-stretch" data-open-id={c.id} onClick={c.open} aria-label={c.aria}
+              style={css("display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; width: 100%; padding: 0; border: 0; background: transparent; font: inherit; line-height: inherit; letter-spacing: normal; text-align: left; color: " + (c.status === "Archived" ? "var(--muted)" : "var(--ink)") + "; cursor: pointer")}>{c.title}</button>
+          </h3>
+          {c.f.stage ? <div style={css("display: flex; flex-wrap: wrap; gap: 6px")}><StageChip c={c} /></div> : null}
+          <div style={css("margin-top: auto; display: flex; align-items: center; gap: 8px; min-height: 24px")}>
+            {c.f.brand ? (
+              <span style={css("flex: 1 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--ink-3)")}>
+                <span aria-hidden="true" style={css(c.brandDot)}></span><span style={css("min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap")}>{c.brand}</span>
+              </span>
+            ) : <span style={css("flex: 1")}></span>}
+            {c.f.owner ? <span role="img" aria-label={c.ownerLabel} title={c.ownerLabel} style={css("flex: none; width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--chip-2); color: var(--ink-2); font-size: 11px; font-weight: 700")}>{c.ownerIni}</span> : null}
+          </div>
+        </div>
+      </article>
+      <label className="fb-ysel" title={c.selLabel} style={css("top: 8px; left: 8px")}>
+        <input type="checkbox" checked={c.selected} onChange={c.toggleSel} aria-label={c.selLabel} />
+      </label>
+    </div>
+  );
+}
+
+// How the covers will sit on an Instagram profile: three columns, stage order, open slots to fill the last row.
+function IgGrid({ g }) {
+  return (
+    <section aria-label="Instagram grid preview" style={css("align-self: center; width: 100%; max-width: 720px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface-2)")}>
+      <div style={css("display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px")}>
+        <h2 style={css("margin: 0; font-size: 14px; font-weight: 700; color: var(--ink)")}>Profile grid preview</h2>
+        <div role="group" aria-label="Brand" style={css("display: flex; flex-wrap: wrap; gap: 4px")}>
+          {g.brands.map((b) => (
+            <button key={b.key} type="button" aria-pressed={b.on} onClick={b.pick}
+              style={css("height: 30px; padding: 0 11px; border-radius: 7px; font-size: 12px; font-weight: 600; letter-spacing: normal; white-space: nowrap; cursor: pointer; " + (b.on ? "border: 1px solid var(--inv); background: var(--inv); color: var(--inv-ink);" : "border: 1px solid var(--border); background: var(--surface); color: var(--ink-3);"))}>{b.label}</button>
+          ))}
+        </div>
+      </div>
+      <div style={css("display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; font-size: 12px; color: var(--muted)")}>
+        {g.legend.map((l) => <span key={l.key} style={css("display: inline-flex; align-items: center; gap: 6px")}><span aria-hidden="true" style={css(l.style)}></span>{l.label}</span>)}
+        <span aria-live="polite" style={css("margin-left: auto")}>{g.count}</span>
+      </div>
+      <div style={css("display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px")}>
+        {g.tiles.map((t) => (
+          <button key={t.id} type="button" className="ir-igt" data-open-id={t.id} aria-label={t.label} onClick={t.open}
+            style={css("display: block; min-width: 0; padding: 0; border: 0; border-radius: 0; background: transparent; text-align: left; letter-spacing: normal; cursor: pointer")}>
+            <span style={css(t.thumbStyle)}>
+              <Hook b={t} />
+              <span style={css(t.chipStyle)}><span aria-hidden="true" style={css(t.dot)}></span>{t.chip}</span>
+              {t.noCover ? <NoCoverLabel /> : null}
+            </span>
+          </button>
+        ))}
+        {g.slots.map((n) => <div key={"slot-" + n} style={css(g.slotStyle)}>Open slot</div>)}
+      </div>
+      <p style={css("margin: 0; padding-top: 10px; border-top: 1px solid var(--line-4); text-align: center; font-size: 12px; line-height: 1.5; color: var(--muted)")}>{g.note}</p>
+    </section>
   );
 }
 

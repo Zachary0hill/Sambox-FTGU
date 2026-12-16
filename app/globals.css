@@ -318,6 +318,23 @@ textarea:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px }
 .ir-title:focus-visible, .ir-opt:focus-visible, .ir-cbtn:focus-visible, .ir-move:focus-visible { outline: 2px solid var(--link); outline-offset: 2px }
 #idea-search:focus, #iff-save:focus { outline: none; border-color: var(--link) !important }
 #idea-search::-webkit-search-cancel-button { display: none }
+/* Views handoff 2026-12-14: view and stage tabs hover, the handoffs link, reel cards, IG tiles, the Quick add bar. */
+.ir-vt:hover:not([aria-pressed="true"]) { background: var(--hover) !important }
+.ir-hist .idea-archive-project { padding: 0; font-weight: 500; text-decoration: underline; white-space: nowrap }
+.ir-hist .idea-archive-project:hover { color: var(--link-hover) }
+/* The pill row's left inset lives here, not inline, so it can slide clear of the select box on hover. */
+.ir-ypri-g { left: 10px }
+.ir-ypri-r { left: 8px }
+.ir-reel { transition: border-color .12s ease }
+.ir-stretch::after { content: ''; position: absolute; inset: 0 }
+.ir-stretch:focus-visible { outline: none }
+.ir-reel:has(.ir-stretch:focus-visible), .ir-igt:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px }
+.fb-ysel-on > .ir-reel { border-color: var(--ink) !important; box-shadow: 0 0 0 2px var(--ink) }
+.ir-reel-gen:hover:not(:disabled) { border-color: var(--border-strong) !important }
+.ir-igt { transition: filter .12s ease }
+.ir-igt:hover { filter: brightness(0.94) }
+.ir-qa-add:hover:not(:disabled) { background: var(--hover) !important }
+@media (prefers-reduced-motion: reduce) { .ir-reel, .ir-igt { transition: none } }
 .ir-kbd { display: none }
 @media (min-width: 1600px) { .ir-kbd { display: inline-flex } }
 /* Move arrow: hidden (and its width collapsed) until the card is hovered or holds focus; always there on touch. */
