@@ -13,7 +13,8 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:17
+        # The official image from Amazon's mirror: Docker Hub often refuses pulls from shared GitHub runners.
+        image: public.ecr.aws/docker/library/postgres:17
         env:
           POSTGRES_PASSWORD: fixture
           POSTGRES_DB: dashboard_test
