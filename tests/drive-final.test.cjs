@@ -50,13 +50,13 @@ test('a project with only a Frame.io link is told why Buffer cannot use it, and 
 
   const run = async (project,links) => {
     const rows = {projects:project,custom_fields:[{id:'f1',sort:1}],project_field_values:[{field_id:'f1',value:links.map(url=>({url}))}]};
-    const from = (table) => { const q = {select:()=>q,eq:()=>q,in:()=>q,order:()=>q,single:async()=>({data:rows[table]}),then:(ok)=>ok({data:rows[table]})}; return q; };
+    const from = (table) => { const q = {select:()=>q,eq:()=>q,in:()=>q,order:()=>q,single:async()=>({data:rows[table]}),then:(ok)=>ok({data:[].concat(rows[table])})}; return q; };
     const {projectDriveRefs,findDriveFinal} = loader({'@/lib/supabase/admin':{supabaseAdmin:()=>({from})},'./secrets':{getIntegration:async()=>({secret:{},config:{}})},'./providers/google-oauth':{googleAccessToken:async()=>({token:'t',scopes:[]}),googleApiError:()=>'error'}})('lib/integrations/drive-final.ts');
     return {info:await projectDriveRefs('p','ws'),find:()=>findDriveFinal('p','ws')};
   };
   const none = {frame_project_id:null,frame_asset_id:null};
   const frame = await run(none,['https://next.frame.io/project/abc']);
-  assert.deepEqual(frame.info,{refs:[],frame:true});
+  assert.deepEqual(frame.info,{refs:[],frame:true,ours:null});
   await assert.rejects(frame.find(),/Frame[.]io link but no Google Drive folder/);
   await assert.rejects((await run({...none,frame_project_id:'linked'},[])).find(),/Frame[.]io/);
   await assert.rejects((await run(none,[])).find(),e=>!/Frame/.test(e.message)&&/Drive/.test(e.message));
