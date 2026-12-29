@@ -101,12 +101,12 @@ test('a clip whose resumed sends are blocked goes through the server, others sta
 });
 
 test('when Drive is not connected the whole drop stops and can go to Files instead', async () => {
-  const b = browser({ routes: { open: () => ({ status: 409, body: { error: 'Google Drive is not connected yet.', code: 'not_connected' } }) } }); const saved = [];
+  const b = browser({ routes: { open: () => ({ status: 409, body: { error: 'Google Drive is not connected yet.', code: 'not_connected' } }) } }); const saved = []; let over = 'Too big for Files.';
   const files = Array.from({ length: 6 }, (_, i) => clip(i + '.MOV'));
-  const done = await b.drop(files, { useFiles: (list) => { saved.push(...list); return saved.length > 6; } });
+  const done = await b.drop(files, { useFiles: (list) => { saved.push(...list); return over; } });
   assert.equal(done.blocked.code, 'not_connected'); assert.equal(done.failed, 6); assert.ok(b.opened.length <= 3); assert.ok(b.group().canUseFiles);
-  b.lib.saveToFilesInstead('p:footage'); assert.equal(b.lib.getDriveUploads().length, 1, 'kept when Files could not take them');
-  b.lib.saveToFilesInstead('p:footage'); assert.equal(b.lib.getDriveUploads().length, 0); assert.equal(saved.length, 12);
+  b.lib.saveToFilesInstead('p:footage'); assert.equal(b.group().blocked.message, over, 'says why Files cannot take them'); assert.equal(b.group().canUseFiles, false); assert.equal(b.group().failed, 6);
+  over = ''; await b.drop(files, { useFiles: () => over }); b.lib.saveToFilesInstead('p:footage'); assert.equal(b.lib.getDriveUploads().length, 0); assert.equal(saved.length, 6);
 });
 
 test('clips already in Drive are counted apart, and canceling stops the rest', async () => {

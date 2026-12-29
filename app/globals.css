@@ -629,6 +629,22 @@ textarea:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px }
 .idea-handoff-dialog .vid-remove:hover { border-color:var(--border); color:var(--red-ink); }
 .idea-handoff-dialog .vid-add { min-height:44px; border-style:dashed; border-radius:12px; background:transparent; color:var(--ink-2); font-weight:600; }
 .idea-handoff-dialog .vid-add:hover:not(:disabled) { border-color:var(--ink); color:var(--ink); }
+.vid-import .vid-clip { overflow-wrap:anywhere; color:var(--ink-2); font-weight:600; }
+.vid-adds { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr)); gap:8px; }
+.vid-import label.vid-add-files { position:relative; display:grid; place-items:center; min-height:44px; box-sizing:border-box; border:1px dashed var(--border); border-radius:12px; color:var(--ink-2); font-size:inherit; cursor:pointer; }
+.vid-import label.vid-add-files:hover,.vid-add-files:focus-within { border-color:var(--ink); color:var(--ink); }
+.vid-import[data-dragging=true] .vid-add-files { border-color:var(--ink); background:var(--surface-2); }
+.vid-import .vid-made-h { margin:0; font-size:18px; }
+.vid-assign { display:flex; flex-wrap:wrap; align-items:end; gap:10px; }
+.vid-assign label { flex:1 1 220px; max-width:320px; }
+.idea-handoff-dialog .vid-assign button { min-height:44px; }
+.vid-made { display:grid; gap:8px; margin:0; padding:0; list-style:none; }
+.vid-made li { display:grid; gap:8px; padding:10px 12px; border:1px solid var(--border); border-radius:12px; }
+.vid-made li[data-over=true] { border:1px dashed var(--ink); background:var(--surface-2); }
+.vid-made-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; }
+.vid-made-row > span { flex:1 1 200px; display:grid; gap:2px; min-width:0; overflow-wrap:anywhere; }
+.vid-made-row a { display:inline-flex; align-items:center; min-height:44px; color:var(--ink-2); font-size:13px; }
+.idea-handoff-dialog .vid-made-row button { min-height:44px; }
 .vid-import .vid-empty { padding:20px; border:1px dashed var(--border); border-radius:12px; text-align:center; }
 @media (max-width:700px) {
   .vid-row { grid-template-columns:24px minmax(0,1.15fr) minmax(0,.85fr) 36px; }

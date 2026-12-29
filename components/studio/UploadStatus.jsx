@@ -1,12 +1,13 @@
 'use client';
 import { useEffect, useSyncExternalStore } from 'react';
 import { subscribeUploads, getUploads, getServerUploads, dismissUpload } from '@/lib/studio/uploads';
-import { DriveTray, TRAY_BUTTON, useDriveUploads, useNoStrayDrops } from './DriveUploads';
+import { DriveBlocked, DriveTray, TRAY_BUTTON, useDriveUploads, useNoStrayDrops } from './DriveUploads';
 export default function UploadStatus() {
   const tasks = useSyncExternalStore(subscribeUploads, getUploads, getServerUploads);
   const drive = useDriveUploads();
   useNoStrayDrops();
   const toDrive = drive.some((g) => !g.done);
+  const stuck = drive.filter((g) => g.done && g.blocked);
   const busy = toDrive || tasks.some((t) => ['uploading','saving','retrying'].includes(t.status));
   useEffect(() => {
     if (!busy) return;
@@ -18,7 +19,8 @@ export default function UploadStatus() {
   // data-modal-portal keeps the tray usable while a project window is open (FocusDialog makes everything else inert).
   return <aside aria-label="File uploads" data-modal-portal="" style={{position:'fixed',right:16,bottom:16,zIndex:10000,width:'min(360px, calc(100vw - 32px))',maxHeight:'45vh',overflowY:'auto',padding:16,boxSizing:'border-box',border:'1px solid #ddd',borderRadius:16,background:'#fff',color:'#111',boxShadow:'0 8px 28px #0002'}}>
     <strong>File uploads</strong>
-    {drive.map((g) => <DriveTray key={g.key} g={g} />)}
+    {stuck.length > 1 && <DriveBlocked groups={stuck} />}
+    {(stuck.length > 1 ? drive.filter((g) => !stuck.includes(g)) : drive).map((g) => <DriveTray key={g.key} g={g} />)}
     {tasks.map(t => <div key={t.id} style={{marginTop:12}}>
       <div style={{overflowWrap:'anywhere',fontSize:13}}>{t.name}</div>
       <progress aria-label={'Upload progress for '+t.name} max={t.total} value={t.loaded} style={{width:'100%'}} />

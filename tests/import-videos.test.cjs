@@ -2,7 +2,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { loader, fixture } = require('./planning-workflow.test.cjs');
-const { parseVideos, parseDeadline, matchType, addDays, videoProblem, videoPayload, VIDEO_TEMPLATE } = loader()('lib/ideas/import-videos.js');
+const { parseVideos, parseDeadline, matchType, addDays, videoProblem, videoPayload, titleFromFile, rowFromClip, VIDEO_TEMPLATE } = loader()('lib/ideas/import-videos.js');
 
 const channels = [{ id: 'pod', name: 'POD HUT' }, { id: 'jxs', name: 'JohnXSantos' }];
 const types = [{ id: 'short', key: 'shortform', label: 'Shortform' }, { id: 'yt', key: 'youtube_video', label: 'YouTube Video' }, { id: 'live', key: 'youtube_live', label: 'YouTube Live' }, { id: 'pod', key: 'podcast', label: 'Podcast' }];
@@ -60,7 +60,7 @@ function open(role, perms) {
   const f = fixture(role);
   const calls = { saved: [], toasts: [] };
   f.me.perms = new Set(perms);
-  f.A = new Proxy({ toast: text => calls.toasts.push(text), importVideos: async (rows, batch) => { calls.saved.push({ rows, batch }); return rows.map((_, n) => 'p' + n); } }, { get: (t, k) => t[k] || (() => {}) });
+  f.A = new Proxy({ toast: text => calls.toasts.push(text), importVideos: async (rows, batch) => { calls.saved.push({ rows, batch }); return rows.map((_, n) => 'p' + n); }, footageAfterImport: (ids, rows, files) => { calls.footage = { ids, clips: rows.map(r => r.clip), files }; }, assignImported: async (ids, person) => { calls.assigned = { ids, person }; } }, { get: (t, k) => t[k] || (() => {}) });
   f.D.statuses = [{ id: 'script', label: 'Scripting', stage: 'in_production', sort: 1 }, { id: 'edit', label: 'Editing', stage: 'post_production', sort: 3 }, { id: 'ok', label: 'Approved', stage: 'publishing', sort: 4 }];
   f.D.channels = channels; f.D.types = types;
   f.D.directory = [{ id: 'ed', full_name: 'Ed Itor', role: 'editor', status: 'active' }, { id: 'old', full_name: 'Gone', role: 'editor', status: 'suspended' }];
@@ -74,8 +74,9 @@ test('the dialog starts in Editing, never offers an approved status, and follows
   assert.deepEqual(V.videoImport.editors, [{ id: 'ed', name: 'Ed Itor' }]);
   assert.equal(V.videoImport.canAssign, true);
   await V.videoImport.save([{ title: 'A' }, { title: 'B' }], { status: 'edit' });
-  assert.equal(calls.toasts[0], 'Added 2 videos to Editing.');
-  assert.equal(s.videoImport, null);
+  // The dialog stays on its finish screen, and footage goes to the projects in the order they were made.
+  assert.deepEqual(s.videoImport, { made: [{ id: 'p0', title: 'A' }, { id: 'p1', title: 'B' }], status: 'Editing' });
+  assert.deepEqual(calls.footage.ids, ['p0', 'p1']);
   assert.equal(open('manager', ['projects:view']).V.videoImport, null);
   assert.equal(open('manager', ['projects:view', 'projects:create']).V.videoImport.canAssign, false);
 });
@@ -95,4 +96,36 @@ test('the live count never throws, and repeated titles point at the first one', 
   assert.equal(countVideos(Array.from({ length: 101 }, (_, i) => 'Video ' + i).join('\n'), { channels, types }).count, 0);
   assert.deepEqual(repeatsOf([{ title: 'Studio tour' }, { title: 'Zip ups' }, { title: 'studio  TOUR!' }, { title: '' }, { title: '' }]), [-1, -1, 0, -1, -1]);
   assert.equal(blankVideo().selected, true);
+});
+
+test('the finish screen reads the board, and assigns one person to every new project', async () => {
+  const f = fixture('admin'); const calls = [];
+  f.me.perms = new Set();
+  f.A = new Proxy({ assignImported: async (...a) => { calls.push(a); } }, { get: (t, k) => t[k] || (() => {}) });
+  f.D.directory = [{ id: 'ed', full_name: 'Ed Itor', role: 'editor', status: 'active' }];
+  const row = { id: 'r1', job: 'POD-S2612-10', title: 'Man to man', editor: 'Ed Itor', driveUrl: '' };
+  const D = f.D; D.rows = [...(D.rows || []), row];
+  Object.assign(f.s, { nav: 'projects', videoImport: { made: [{ id: row.id, title: 'old title' }, { id: 'loading', title: 'Not loaded yet' }] } });
+  const made = loader()('lib/studio/vals.js').computeVals(f).videoImport;
+  assert.deepEqual(made.made.map(m => [m.title, m.job, m.editor]), [[row.title, row.job, 'Ed Itor'], ['Not loaded yet', '', '']]);
+  await made.assign('ed');
+  assert.deepEqual(calls, [[[row.id, 'loading'], { id: 'ed', name: 'Ed Itor' }]]);
+});
+
+test('a script gets its own box and is saved in the brief, where captions read it', () => {
+  const both = parse('Title,Description,Script,Type\nOne,Two people talk,"Open wide.\n\nClose up.",Short\nTwo,,Only a script,Short').rows;
+  assert.deepEqual([both[0].brief, both[0].script], ['Two people talk', 'Open wide.\n\nClose up.']);
+  assert.match(both[1].brief + both[1].script, /^Only a script$/);
+  const batch = { channel: 'c', type: 't' };
+  assert.equal(videoPayload([both[0]], batch)[0].brief, 'Two people talk\n\nScript:\nOpen wide.\n\nClose up.');
+  assert.equal(videoPayload([{ ...both[0], brief: '' }], batch)[0].brief, 'Script:\nOpen wide.\n\nClose up.');
+  assert.deepEqual(Object.keys(videoPayload([rowFromClip({ name: 'A b.mov' })], batch)[0]), ['title', 'brief', 'channel', 'type', 'due'], 'the file itself is never sent to the database');
+  assert.match(videoProblem({ ...both[0], brief: 'x'.repeat(60000), script: 'y'.repeat(60000) }, batch), /Shorten/);
+  assert.equal(parse(VIDEO_TEMPLATE).rows[0].script, 'Which one would you wear? This one is heavier.');
+});
+
+test('video files become titled rows, and camera names are flagged', () => {
+  assert.deepEqual(['man_to_man-part_1.mov', 'Zip-ups, part 2.MP4', 'Studio tour.final.mov', 'IMG_0412.MOV', 'C0012.MP4', 'GX010123.mp4'].map(titleFromFile),
+    ['Man to man part 1', 'Zip-ups, part 2', 'Studio tour.final', 'IMG_0412', 'C0012', 'GX010123']);
+  assert.equal(rowFromClip({ name: 'IMG_0412.MOV' }).notes.length, 1); assert.equal(rowFromClip({ name: 'Studio tour.mov' }).notes.length, 0);
 });
