@@ -4,6 +4,7 @@
 // V.adm.stats: lib/studio/vals-admin.js). Add, a row tap and Export CSV call what the desktop buttons call: the record
 // dialogs open over the phone screen. The Ledger select is the desktop tab row (s.finTab).
 import { MobileShell, Select, Pill, SectionLabel, StatTile, EmptyState, LoadMore, Icon, ICON } from './ui';
+import EditorPayables from '../EditorPayables';
 import './admin-a.css';
 
 const PAGE = 30;
@@ -117,7 +118,8 @@ export default function Finance({ V }) {
         ))}
       </section>
 
-      <section className="m-section" aria-labelledby="m-fi-ledger">
+      {/* Videos to pay loads its own month, so the phone shows the desktop panel itself; app/globals.css stacks its table into cards. */}
+      {V.adm.payablesReport ? <EditorPayables key={V.adm.payablesReport.initialEditor + ':' + V.adm.payablesReport.focusProject} report={V.adm.payablesReport} /> : <section className="m-section" aria-labelledby="m-fi-ledger">
         <SectionLabel><span id="m-fi-ledger">{fin.label}</span></SectionLabel>
         {fin.empty ? <EmptyState title={emptyTitle} text={emptyText} /> : (
           <ul className="m-listcard m-plain">
@@ -129,7 +131,7 @@ export default function Finance({ V }) {
             ) : null}
           </ul>
         )}
-      </section>
+      </section>}
       {fin.rows.length > limit ? <LoadMore onClick={() => set({ mFinanceN: limit + PAGE })}>Load more</LoadMore> : null}
       {V.adm.editorReport ? <p className="m-note">Editor payment terms and reconciliation are on the desktop Finance page.</p> : null}
     </MobileShell>

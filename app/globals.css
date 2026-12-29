@@ -433,7 +433,7 @@ textarea:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px }
 .fb-pay { gap: 20px; padding: 24px; }
 .fb-pay p { margin: 0; }
 .fb-pay-head { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; justify-content: space-between; }
-.fb-pay-head > div:first-child { display: grid; gap: 4px; min-width: 0; }
+.fb-pay-head > div:first-child { flex: 1 1 240px; display: grid; gap: 4px; min-width: 0; }
 .fb-pay-head p { font-size: 13px; color: var(--muted); }
 .fb-pay-month { display: inline-flex; align-items: stretch; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--surface-2); }
 .fb-recon-panel .fb-pay-month input, .fb-recon-panel .fb-pay-month button { border: 0; border-radius: 0; background: transparent; min-height: 36px; }
@@ -500,6 +500,13 @@ textarea:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px }
 .fb-pay-empty-state p { font-size: 13px; color: var(--muted); }
 .fb-pay-loading { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 .fb-pay-skel { height: 78px; border-radius: 12px; background: linear-gradient(90deg, var(--surface-2), var(--chip-2), var(--surface-2)); background-size: 200% 100%; animation: fbPaySkel 1.2s ease-in-out infinite; }
+.fb-pay-sides { display: inline-flex; gap: 2px; padding: 2px; margin-inline-start: auto; border-radius: 10px; background: var(--chip-2); }
+.fb-recon-panel .fb-pay-sides button { min-height: 34px; padding: 4px 14px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-3); font-size: 13px; font-weight: 600; }
+.fb-recon-panel .fb-pay-sides button[aria-pressed=true] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / 12%); }
+.fb-pay-flag { justify-self: start; color: var(--amber-ink); font-size: 12px; }
+.fb-pay-terms-edit { align-self: end; margin-inline-start: auto; }
+.fb-recon-panel .fb-pay-terms-edit button.fb-pay-link { margin: 0; font-size: 13px; }
+.fb-recon-panel .fb-pay-bar input[inputmode=decimal] { width: 130px; }
 @keyframes fbPaySkel { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @media (prefers-reduced-motion: reduce) { .fb-pay-skel { animation: none; } }
 @media (max-width: 639px) {
@@ -513,6 +520,27 @@ textarea:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px }
   .fb-pay-group { padding: 12px; }
   .fb-pay-bar label, .fb-recon-panel .fb-pay-bar button.fb-pay-primary { flex: 1 1 100%; }
   .fb-recon-panel .fb-pay-bar button.fb-pay-primary { justify-self: stretch; min-height: 44px; }
+}
+/* Phone (the same width usePhone switches at): each video is a card, controls are a thumb wide, and 16px inputs stop iOS zooming in. */
+@media (max-width: 767.98px) {
+  .fb-pay-sides { width: 100%; margin: 0; }
+  .fb-recon-panel .fb-pay-sides button { flex: 1; min-height: 44px; }
+  .fb-recon-panel.fb-pay input:not([type=checkbox]), .fb-recon-panel.fb-pay select { min-height: 44px; font-size: 16px; }
+  .fb-recon-panel .fb-pay-month button { width: 44px; min-height: 44px; }
+  .fb-recon-panel button.fb-pay-secondary { min-height: 44px; }
+  .fb-recon-panel button.fb-pay-link { min-height: 44px; }
+  .fb-recon-panel .fb-pay-bar input[inputmode=decimal] { width: 100%; }
+  .fb-pay-table thead { display: none; }
+  .fb-pay-table, .fb-pay-table tbody { display: block; }
+  .fb-pay-table tr { position: relative; display: grid; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .fb-pay-table tr:last-child { border-bottom: 0; }
+  .fb-recon-panel .fb-pay-table td { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0; border: 0; text-align: end; }
+  .fb-pay-table td[data-label]::before { content: attr(data-label); color: var(--muted); font-size: 12px; }
+  .fb-recon-panel .fb-pay-table td.fb-pay-video { display: grid; justify-content: stretch; min-width: 0; padding-inline-end: 44px; text-align: start; overflow-wrap: anywhere; }
+  .fb-recon-panel .fb-pay-table td.fb-pay-check { position: absolute; inset: 0 0 auto auto; width: 44px; height: 44px; justify-content: center; }
+  .fb-recon-panel .fb-pay-check input { width: 22px; height: 22px; }
+  .fb-pay-when span { margin-inline-start: auto; }
+  .fb-pay-group-total { justify-items: start; }
 }
 
 .idea-handoff-dialog { width:min(620px,calc(100vw - 32px)); max-height:85dvh; overflow:auto; padding:24px; border:1px solid var(--border); border-radius:16px; background:var(--surface); color:var(--ink); overflow-wrap:anywhere; }

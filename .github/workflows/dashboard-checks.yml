@@ -49,6 +49,7 @@ jobs:
           psql -X -f tests/dashboard-adjustments-db.sql
           psql -X -f tests/board-retries-db.sql
           psql -X -f tests/editor-payables-db.sql
+          psql -X -f tests/designer-payables-db.sql
           psql -X -f tests/send-ideas-db.sql
           psql -X -f tests/import-projects-db.sql
           psql -X -f tests/frame-sync-db.sql
