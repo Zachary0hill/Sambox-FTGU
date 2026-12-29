@@ -261,5 +261,5 @@ test('a parked idea moves back to In Development, and an idea on hold resumes fr
   assert.equal(held.sel.laneLabel, 'On Hold');
   assert.equal(held.sel.extraChip, 'On Hold');
   assert.deepEqual(held.sel.foot.map((b) => b.label), ['Resume development']);
-  assert.deepEqual(held.sel.actions.map((a) => a.label), ['Edit', 'Duplicate', 'Park', 'Archive']);
+  assert.deepEqual(held.sel.actions.map((a) => a.label), ['Edit', 'Add footage', 'Duplicate', 'Park', 'Archive']);
 });

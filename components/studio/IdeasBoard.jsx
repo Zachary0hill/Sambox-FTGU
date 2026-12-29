@@ -12,6 +12,7 @@ import { Popover, MenuRow, MenuLabel, Divider, Segmented, Field, SwatchList, Ico
 import { ScoreSliders } from './IdeaResearch';
 
 const I = {
+  film: 'M1.5 4.5h8.5v7H1.5zM10 7.2l4.5-2.4v6.4L10 8.8',
   funnel: 'M2.5 3.5h11L9.3 8.5v4l-2.6 1.2V8.5z',
   sliders: 'M2.5 4.5h6M11.5 4.5h2M2.5 11.5h2M7.5 11.5h6M10 3v3M6 10v3',
   down: 'M8 3v10M4 9l4 4 4-4',
@@ -282,14 +283,14 @@ export function IdeasToolbar({ t }) {
           ) : <kbd className="ir-kbd" aria-hidden="true" style={css('position: absolute; right: 10px; height: 20px; min-width: 20px; box-sizing: border-box; padding: 0 5px; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 5px; font: inherit; font-size: 11px; color: var(--muted)')}>/</kbd>}
           <span role="status" style={css(SR)}>{t.search.resultText}</span>
         </div>
-        <Anchor open={m === 'filters'}>
+        {t.plain ? null : <Anchor open={m === 'filters'}>
           <button type="button" aria-haspopup="dialog" aria-expanded={m === 'filters'} aria-label={f.label} onClick={() => t.toggle('filters')} style={css(TCTRL + (f.count ? ' border-color: var(--link);' : ''))}>
             <Icon d={I.funnel} />Filters
             {f.count ? <span aria-hidden="true" style={css('min-width: 18px; height: 18px; box-sizing: border-box; padding: 0 5px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; background: var(--link); color: var(--page); font-size: 11px; font-weight: 800')}>{f.count}</span> : null}
           </button>
           {m === 'filters' ? <FiltersPanel f={f} close={t.close} sheet={sheet} /> : null}
-        </Anchor>
-        {level < 2 ? (
+        </Anchor>}
+        {t.plain && level < 3 ? null : level < 2 ? (
           <>
             <Anchor open={m === 'sort'}>
               <button type="button" aria-haspopup="dialog" aria-expanded={m === 'sort'} aria-label={so.label} onClick={() => t.toggle('sort')} style={css(TCTRL)}>
@@ -315,19 +316,17 @@ export function IdeasToolbar({ t }) {
                   <>
                     <MenuLabel>Layout</MenuLabel>
                     <div style={css('padding: 4px 10px 8px')}><LayoutSwitch layouts={t.layouts} labels wrap /></div>
-                    <Divider />
+                    {t.plain ? null : <Divider />}
                   </>
                 ) : null}
-                <SortRows s={so} />
-                <Divider />
-                <DisplayRows d={t.display} />
+                {t.plain ? null : <><SortRows s={so} /><Divider /><DisplayRows d={t.display} /></>}
               </Popover>
             ) : null}
           </Anchor>
         )}
       </div>
       {/* Row 2: stage tabs, saved view, and the historical handoffs link at the far end. Wraps. */}
-      <div style={css('display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0')}>
+      <div style={css('display: ' + (t.plain ? 'none' : 'flex') + '; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0')}>
         {level < 3 ? <StatusTabs st={t.status} /> : (
           <Anchor open={m === 'status'}>
             <button type="button" aria-haspopup="menu" aria-expanded={m === 'status'} onClick={() => t.toggle('status')} style={css(TCTRL)}>
@@ -411,7 +410,8 @@ function Card({ c, dragEnd }) {
   const click = (e) => { if (e.target.closest('button, a, input, textarea')) return; c.open(); };
   const key = (e) => { if (!c.canDrag || !e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return; e.preventDefault(); c.nudge(e.key === 'ArrowUp' ? -1 : 1); };
   return (
-    <li data-card-id={c.id} style={css('list-style: none; position: relative')}>
+    <li data-card-id={c.id} style={css('list-style: none; position: relative')} onDragOver={c.footage?.onDragOver} onDragLeave={c.footage?.onDragLeave} onDrop={c.footage?.onDrop}>
+      {c.footage?.over ? <span aria-hidden="true" className="film-drop">Drop footage to send it to editing</span> : null}
       {c.slot ? <span aria-hidden="true" style={css('position: absolute; left: 2px; right: 2px; ' + (c.slot === 'before' ? 'top' : 'bottom') + ': -6px; height: 2px; border-radius: 2px; background: var(--link); pointer-events: none')}></span> : null}
       <article className={'ir-card' + (c.isOpen ? ' ir-card-open' : '')} draggable={c.canDrag ? 'true' : 'false'} onDragStart={c.dragStart} onDragEnd={dragEnd} onClick={click} onKeyDown={key}
         style={css('position: relative; display: flex; flex-direction: column; border: 1px solid ' + (c.isOpen ? 'var(--link)' : 'var(--card-border)') + '; border-radius: 12px; background: var(--surface); overflow: hidden; cursor: ' + (c.canDrag ? 'grab' : 'pointer') + '; transition: border-color .12s ease, opacity .12s ease;' + (c.dragging ? ' opacity: 0.4;' : ''))}>
@@ -672,12 +672,14 @@ export function IdeaDialog({ d, onClose, panel, pick }) {
   const closeRef = useRef(null);
   const scrollRef = useRef(null);
   const [drag, setDrag] = useState(false);
-  // An image dragged anywhere over the dialog lands on the banner.
-  const dropProps = d.dropCover ? {
-    onDragEnter: (e) => { if (!hasFiles(e)) return; e.preventDefault(); if (!drag) { setDrag(true); if (scrollRef.current) scrollRef.current.scrollTop = 0; } },
+  // An image dragged anywhere over the dialog lands on the banner; anything else is footage for the idea's project. The
+  // browser tells a file's type before it is dropped, but nothing about a folder.
+  const isCover = (e) => !!d.dropCover && (!d.dropFootage || Array.from(e.dataTransfer.items || []).some((x) => x.type.startsWith('image/')));
+  const dropProps = d.dropCover || d.dropFootage ? {
+    onDragEnter: (e) => { if (!hasFiles(e)) return; e.preventDefault(); if (!drag) { setDrag(isCover(e) ? 'cover' : 'footage'); if (scrollRef.current) scrollRef.current.scrollTop = 0; } },
     onDragOver: (e) => { if (hasFiles(e)) e.preventDefault(); },
     onDragLeave: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDrag(false); },
-    onDrop: (e) => { if (!hasFiles(e)) return; e.preventDefault(); setDrag(false); d.dropCover(e.dataTransfer.files[0]); }
+    onDrop: (e) => { if (!hasFiles(e)) return; e.preventDefault(); setDrag(false); if (isCover(e)) d.dropCover(e.dataTransfer.files[0]); else d.dropFootage(e.dataTransfer); }
   } : {};
   // FocusDialog focuses the first control; the design starts on Close. Child effects run first, so this wins.
   useEffect(() => { if (closeRef.current) closeRef.current.focus({ preventScroll: true }); }, []);
@@ -729,7 +731,7 @@ export function IdeaDialog({ d, onClose, panel, pick }) {
               ) : null}
               {drag ? (
                 <div aria-hidden="true" style={css('position: absolute; inset: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border: 2px dashed #FFFFFF; border-radius: 12px; background: rgba(10,11,13,0.66); color: #FFFFFF; font-size: 15px; font-weight: 700; text-shadow: none; pointer-events: none')}>
-                  <Icon d={UPLOAD} size={24} />{d.cover ? 'Drop to replace the cover' : 'Drop to add a cover'}
+                  <Icon d={UPLOAD} size={24} />{drag === 'footage' ? 'Drop footage to send it to editing' : d.cover ? 'Drop to replace the cover' : 'Drop to add a cover'}
                 </div>
               ) : null}
             </div>

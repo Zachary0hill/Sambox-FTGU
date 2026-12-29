@@ -543,7 +543,7 @@ textarea:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px }
   .fb-pay-group-total { justify-items: start; }
 }
 
-.idea-handoff-dialog { width:min(620px,calc(100vw - 32px)); max-height:85dvh; overflow:auto; padding:24px; border:1px solid var(--border); border-radius:16px; background:var(--surface); color:var(--ink); overflow-wrap:anywhere; }
+.idea-handoff-dialog { box-sizing:border-box; width:min(670px,calc(100vw - 32px)); max-height:85dvh; overflow:auto; padding:24px; border:1px solid var(--border); border-radius:16px; background:var(--surface); color:var(--ink); overflow-wrap:anywhere; }
 .idea-handoff-dialog::backdrop { background:rgb(0 0 0 / 38%); }
 .idea-handoff-dialog header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
 .idea-handoff-dialog h2 { margin:0; font-size:20px; }
@@ -673,3 +673,37 @@ textarea:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px }
 .fb-decision button {margin:3px 4px 3px 0}
 .fb-decision button:disabled {opacity:.5;cursor:default}
 .fb-decision a {color:var(--ink);text-decoration:underline}
+
+/* Ideas > To film (components/studio/FilmList.jsx) and the footage drop on an idea's card */
+.film { container-type:inline-size; display:grid; gap:12px; min-width:0; }
+.film p,.film h3,.film ul { margin:0; }
+.film-note { font-size:13px; color:var(--muted); }
+.film ul { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr)); gap:12px; padding:0; list-style:none; }
+.film li { position:relative; display:flex; flex-direction:column; gap:8px; min-width:0; padding:16px; border:1px solid var(--border); border-radius:14px; background:var(--surface); overflow-wrap:anywhere; }
+.film-meta { font-size:13px; color:var(--muted); }
+.film h3 button { padding:0; border:0; background:none; font:inherit; font-size:18px; font-weight:700; line-height:1.3; text-align:left; color:var(--ink); cursor:pointer; }
+.film-hook { font-weight:600; color:var(--ink-2); }
+.film-first { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; font-size:15px; line-height:1.5; color:var(--ink-3); }
+.film li > div { display:flex; flex-wrap:wrap; gap:8px; margin-top:auto; padding-top:4px; }
+.film li > div button,.film-reader button { min-height:44px; padding:0 14px; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--ink); font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
+.film li > div .film-go,.film-reader .film-go { border-color:var(--inv); background:var(--inv); color:var(--inv-ink); }
+.film-empty { display:grid; gap:6px; padding:48px 16px; border:1px dashed var(--border-2); border-radius:16px; text-align:center; color:var(--muted); font-size:14px; }
+.film-empty strong { font-size:16px; color:var(--ink); }
+.film-drop { position:absolute; inset:4px; z-index:5; display:flex; align-items:center; justify-content:center; padding:8px; border:2px dashed var(--ink); border-radius:10px; background:color-mix(in srgb,var(--surface) 90%,transparent); color:var(--ink); font-size:13px; font-weight:700; text-align:center; pointer-events:none; }
+.film-reader { box-sizing:border-box; width:min(760px,calc(100vw - 32px)); height:min(900px,calc(100dvh - 32px)); max-height:none; padding:0; border:1px solid var(--border); border-radius:16px; background:var(--surface); color:var(--ink); }
+.film-reader[open] { display:flex; flex-direction:column; }
+.film-reader::backdrop { background:rgb(0 0 0 / 50%); }
+.film-reader header,.film-reader footer { flex:none; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:12px 16px; border-bottom:1px solid var(--line); }
+.film-reader header span { display:inline-flex; gap:8px; }
+.film-reader footer { border-top:1px solid var(--line); border-bottom:0; padding-bottom:calc(12px + env(safe-area-inset-bottom)); }
+.film-reader button:disabled { opacity:.4; cursor:default; }
+.film-script { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:20px 20px 40vh; line-height:1.55; overflow-wrap:anywhere; }
+.film-reader .film-script h2 { margin:0 0 12px; font-size:1.15em; line-height:1.25; }
+.film-reader .film-script h3 { margin:1.4em 0 .3em; font-size:14px; font-weight:600; color:var(--muted); }
+.film-reader .film-script p { margin:0; white-space:pre-wrap; }
+@media (max-width:767.98px) { .film-reader { width:100vw; max-width:none; height:100dvh; border:0; border-radius:0; } .film-reader header { padding-top:calc(12px + env(safe-area-inset-top)); } }
+
+/* Files dragged over the project window: footage on one side, the finished video on the other */
+.fb-drop { position:absolute; inset:0; z-index:5; display:flex; gap:10px; padding:10px; border-radius:inherit; background:var(--surface); }
+.fb-drop > div { flex:1; display:flex; align-items:center; justify-content:center; padding:24px; border:2px dashed var(--line-4); border-radius:20px; background:var(--surface-2); color:var(--muted); font-size:16px; font-weight:700; text-align:center; }
+.fb-drop > div[data-on] { border-color:var(--ink); background:var(--surface); color:var(--ink); }

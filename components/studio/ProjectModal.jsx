@@ -599,11 +599,12 @@ function Files({ V, CellPop }) {
             <div style={css('display: flex; flex-wrap: wrap; align-items: center; gap: 8px')}>
               {dr.footage.canAdd ? <button type="button" onClick={dr.footage.add} style={css(QUICK_P + ' min-height: 36px;')}><I d="M12 5v14M5 12h14" size={12} />Add footage</button> : null}
               {dr.footage.canAdd ? <button type="button" onClick={dr.footage.addBroll} title={'Goes in the client’s Shared B-roll folder for ' + dr.footage.brollDay} style={css(QUICK + ' min-height: 36px;')}><I d="M12 5v14M5 12h14" size={12} />Add shared B-roll</button> : null}
+              {dr.footage.canAdd ? <button type="button" onClick={dr.footage.addFinal} title="Goes in the Final folder and Files, and is chosen for Buffer drafts" style={css(QUICK + ' min-height: 36px;')}><I d="M12 5v14M5 12h14" size={12} />Add finished video</button> : null}
               {dr.footage.url ? <a href={dr.footage.url} target="_blank" rel="noopener noreferrer" style={css(QUICK + ' min-height: 36px; box-sizing: border-box; text-decoration: none;')}>Open Drive folder<I d="M7 17 17 7M8 7h9v9" size={12} /></a> : null}
             </div>
             <DriveProgress projectId={dr.footage.id} />
             <p style={css('margin: 0; font-size: 12px; line-height: 1.5; color: var(--muted)')}>
-              {dr.footage.url ? 'Clips go in the Footage folder. Put the finished video in the Final folder; Buffer drafts only use that one.' : 'Drop clips on this window or the project’s card. The first one makes a numbered Drive folder with Footage and Final inside.'}
+              {dr.footage.url ? 'Clips go in the Footage folder. A finished video goes in the Final folder and is copied to Files; Buffer drafts only use that one.' : 'Drop clips on this window or the project’s card. The first one makes a numbered Drive folder with Footage and Final inside.'}
               {dr.footage.canAdd ? ' Keep this tab open while clips upload. They use the connected Google Drive’s storage.' : ''}
             </p>
           </div>
@@ -741,7 +742,10 @@ export default function ProjectModal({ V, CellPop }) {
       {/* app: files dropped anywhere on the panel upload to Files */}
       <dialog ref={ref} data-focus-dialog="" tabIndex={-1} open aria-modal="true" aria-labelledby="drawer-title" className={'fb-dlg' + (dr.split ? ' fb-dlg-split' : '')} onKeyDown={dr.onKey} onDragOver={dr.onDragOver} onDragLeave={dr.onDragLeave} onDrop={dr.onDrop} style={css(dr.panelStyle)}>
         {dr.dragging ? (
-          <div aria-hidden="true" style={css('position: absolute; inset: 10px; z-index: 5; display: flex; align-items: center; justify-content: center; border: 2px dashed var(--ink); border-radius: 20px; background: color-mix(in srgb, var(--surface) 88%, transparent); font-size: 16px; font-weight: 700; color: var(--ink); pointer-events: none')}>{dr.dropText}</div>
+          <div aria-hidden="true" className="fb-drop">
+            <div data-on={dr.dropFinal && dr.overFinal ? undefined : ''}>{dr.dropText}</div>
+            {dr.dropFinal ? <div data-drop="final" data-on={dr.overFinal ? '' : undefined}>Finished video: goes in the Final folder and Files, ready for Buffer</div> : null}
+          </div>
         ) : null}
         {/* Cover: the uploaded banner, else the latest thumbnail in Files, collapsible from the header */}
         {dr.cover.show ? (

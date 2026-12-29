@@ -7,7 +7,7 @@ export const maxDuration = 120;
 
 const MAX_BYTES = 5 * 1024 ** 4; // Drive's own limit for one file (5 TB).
 
-// Opens an upload for one dropped clip into the project's Drive folder, making the folder on the first drop, and hands
+// Opens an upload for one dropped clip or finished video into the project's Drive folder, making the folder on the first drop, and hands
 // the browser the address to send it to. The clip itself goes straight to Google (lib/studio/drive-uploads.js).
 export async function POST(request: Request) {
   const member = await getMember();
@@ -21,7 +21,7 @@ export async function POST(request: Request) {
   const mimeType = typeof body.mimeType === 'string' && /^[\w.+-]+\/[\w.+-]+$/.test(body.mimeType) ? body.mimeType : 'application/octet-stream';
   const origin = request.headers.get('origin');
   try {
-    return NextResponse.json(await openDriveUpload(project.workspace_id, project.id, body.to === 'broll' ? 'broll' : 'footage',
+    return NextResponse.json(await openDriveUpload(project.workspace_id, project.id, body.to === 'broll' || body.to === 'final' ? body.to : 'footage',
       { name, size, mimeType }, origin && /^https?:\/\/[^/\s]+$/i.test(origin) ? origin : null));
   } catch (e) {
     if (e instanceof DriveFolderError) return NextResponse.json({ error: e.message, code: e.code }, { status: e.status });

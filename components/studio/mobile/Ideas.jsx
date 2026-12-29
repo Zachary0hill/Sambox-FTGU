@@ -4,6 +4,7 @@
 // what is picked here is what the desktop board shows too. Idea details, capture and research open the board's dialogs.
 import { css } from '@/lib/studio/css';
 import { NAV_PATH } from '@/lib/studio/nav-paths';
+import FilmList from '../FilmList';
 import { MobileShell, Select, EmptyState, LoadMore, Fab, Sheet, SheetRow, Icon, Dots, ICON } from './ui';
 
 const STAGE_NAME = { all: 'All stages', Inbox: 'Idea Inbox', Research: 'In Development', Ready: 'Ready for Review', Approved: 'Approved' };
@@ -79,9 +80,10 @@ export default function Ideas({ V }) {
   const views = tb.views.rows;
   const offView = views.find((v) => v.on && (v.key === 'parked' || v.key === 'archived'));
   const active = views.find((v) => v.key === 'active');
-  const stageOpts = tb.status.options.map((o) => ({ value: 'st:' + o.key, label: (STAGE_NAME[o.key] || o.label) + ' · ' + o.count, pick: () => { if (offView && active) active.pick(); o.pick(); } }))
-    .concat(views.filter((v) => v.key === 'parked' || v.key === 'archived').map((v) => ({ value: 'vw:' + v.key, label: v.label + ' · ' + v.count, pick: v.pick })));
-  const stageOn = offView ? 'vw:' + offView.key : 'st:' + tb.status.value;
+  const stageOpts = tb.status.options.map((o) => ({ value: 'st:' + o.key, label: (STAGE_NAME[o.key] || o.label) + ' · ' + o.count, pick: () => { ids.film.hide(); if (offView && active) active.pick(); o.pick(); } }))
+    .concat(views.filter((v) => v.key === 'parked' || v.key === 'archived').map((v) => ({ value: 'vw:' + v.key, label: v.label + ' · ' + v.count, pick: () => { ids.film.hide(); v.pick(); } })))
+    .concat([{ value: 'film', label: 'To film · ' + ids.film.count, pick: ids.film.show }]);
+  const stageOn = ids.film.on ? 'film' : offView ? 'vw:' + offView.key : 'st:' + tb.status.value;
   const lanes = ids.board.lanes;
   const dot = lanes.length === 1 ? lanes[0].color : 'var(--muted-2)';
   const brand = ids.dds.ideaBrand;   // [options, onChange]
@@ -116,10 +118,11 @@ export default function Ideas({ V }) {
                 <span className="m-vh">Search ideas</span>
                 <input type="search" placeholder="Search ideas or #tag" value={tb.search.value} onChange={tb.search.onChange} autoComplete="off" enterKeyHint="search" />
               </label>
-              <button type="button" className="m-btn m-btn-line" aria-haspopup="dialog" onClick={() => set({ mSheet: 'ifilters' })}>
+              {ids.film.on ? null : <button type="button" className="m-btn m-btn-line" aria-haspopup="dialog" onClick={() => set({ mSheet: 'ifilters' })}>
                 <Icon d={ICON.funnel || ICON.filter} />Filters{tb.filters.count ? <span className="m-btn-n">{tb.filters.count}</span> : null}
-              </button>
+              </button>}
             </div>
+            {ids.film.on ? <FilmList f={ids.film} /> : <>
             <div className="m-card m-research">
               <span className="m-dot" style={{ background: /on$/.test(ids.autoResearch) ? 'var(--green-ink)' : 'var(--muted-2)' }}></span>
               <span className="m-research-text">{ids.autoResearch}{ids.runsActive ? <span> · {ids.runsActive}</span> : null}</span>
@@ -141,6 +144,7 @@ export default function Ideas({ V }) {
             ) : null}
             {tb.search.resultText ? <p className="m-note" role="status">{tb.search.resultText}</p> : null}
             {lanes.map((l) => <Lane key={l.key} l={l} add={ids.board.add} filtering={filtering} />)}
+            </>}
           </>
         )}
       </MobileShell>

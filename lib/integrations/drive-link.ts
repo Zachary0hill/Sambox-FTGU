@@ -4,7 +4,8 @@
 export type DriveFile = { id: string; name: string; mimeType: string; size?: string; modifiedTime?: string; md5Checksum?: string; appProperties?: Record<string, string> };
 export type DriveRef = { kind: 'folder' | 'file'; id: string };
 // What a folder or file made by this app is for, kept in its hidden Drive properties (lib/integrations/drive-folders.ts).
-export type DriveRole = 'root' | 'client' | 'project' | 'footage' | 'final' | 'broll' | 'clip';
+// 'clip' is raw footage and 'cut' a finished video, both uploaded from the board.
+export type DriveRole = 'root' | 'client' | 'project' | 'footage' | 'final' | 'broll' | 'clip' | 'cut';
 
 const DRIVE_HOSTS = new Set(['drive.google.com', 'docs.google.com']);
 const ID = /^[\w-]{10,}$/;
@@ -48,12 +49,12 @@ const VIDEO_EXT = /\.(mp4|mov|m4v|webm)$/i;
 export const isDriveVideo = (f: DriveFile) => f.mimeType.startsWith('video/') || VIDEO_EXT.test(f.name);
 const NOT_FINAL = /\b(raw|draft|wip|proxy|preview|rough)\b/i;
 
-// The Final in a folder: the newest video named "final" if there is one, else the newest video that is not
-// marked raw, draft, WIP or proxy.
+// The Final in a folder: the newest video named "final" or added on the board as a finished video if there is one,
+// else the newest video that is not marked raw, draft, WIP or proxy.
 export function pickDriveFinal(files: DriveFile[]): DriveFile | null {
   const newest = (list: DriveFile[]) => list.slice().sort((a, b) => Date.parse(b.modifiedTime || '0') - Date.parse(a.modifiedTime || '0'))[0] || null;
   const videos = files.filter(isDriveVideo);
-  return newest(videos.filter((f) => /final/i.test(f.name))) || newest(videos.filter((f) => !NOT_FINAL.test(f.name)));
+  return newest(videos.filter((f) => f.appProperties?.ssRole === 'cut' || /final/i.test(f.name))) || newest(videos.filter((f) => !NOT_FINAL.test(f.name)));
 }
 
 // Subfolders worth looking in when the linked folder holds no video directly.
