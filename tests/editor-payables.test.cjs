@@ -64,3 +64,17 @@ test('CSV lists each video in dollars with a month total and text-safe titles', 
   assert.deepEqual(rows[2].slice(6), [12.5, 'Paid', '2026-12-10']);
   assert.deepEqual(rows[3].slice(3, 8), ['Month total', '', '', 112.5, 'Paid 112.5 · Balance 0']);
 });
+
+test('designers group and price the same way: a rate per thumbnail plus any fixed monthly amount', () => {
+  const thumbs = [line(1, { amount_cents: 2500 }), line(2, { amount_cents: 2500 })];
+  const rate = changes => ({ editor_id: 'ed1', billing_month: '2026-12-01', retainer_cents: 0, rate_cents: 2500, units: 2, owed_cents: 5000,
+    paid_cents: 0, on_payout_cents: 0, retainer_settled: false, ...changes });
+  const perThumb = payablesByEditor(thumbs, [rate()], '2026-12', names).groups[0];
+  assert.deepEqual(payoutAmount(perThumb, ['1', '2']), { ids: ['1', '2'], cents: 5000, retainer: 0 });
+  const both = payablesByEditor(thumbs, [rate({ retainer_cents: 10000, owed_cents: 15000 })], '2026-12', names).groups[0];
+  assert.deepEqual(payoutAmount(both, ['1']), { ids: ['1'], cents: 12500, retainer: 10000 });
+  const waiting = payablesByEditor([line(1, { amount_cents: null, pay_state: 'blocked', billing_reason: 'Awaiting rate' })], [], '2026-12', names);
+  assert.equal(waiting.totals.blocked, 1);
+  assert.equal(payState(waiting.groups[0].lines[0]), 'Awaiting rate');
+  assert.equal(payablesCsv(waiting, '2026-12', 'Designer')[0][1], 'Designer');
+});
