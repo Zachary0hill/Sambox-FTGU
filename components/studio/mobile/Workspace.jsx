@@ -212,6 +212,7 @@ export default function Workspace({ V }) {
                         <p className="m-ws-sub">{ic.keyNote}</p>
                         <p className="m-ws-sub">{ic.desc}</p>
                         {ic.setupNote ? <p className="m-ws-sub">{ic.setupNote}</p> : null}
+                        {ic.redirectUri ? <p className="m-ws-sub">Redirect address: <code style={{ userSelect: 'all', overflowWrap: 'anywhere' }}>{ic.redirectUri}</code></p> : null}
                         {ic.hasErr ? <div className="m-alert" role="alert"><span>{ic.err}</span></div> : null}
                         {ic.isAi ? <div><button type="button" className="m-toggle" aria-pressed={ic.aiOn} onClick={ic.aiPick}>{ic.aiLabel}</button></div> : null}
                         <form className="m-ws-stack" onSubmit={(e) => { e.preventDefault(); ic.save(); }}>

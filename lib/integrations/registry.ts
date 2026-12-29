@@ -30,6 +30,9 @@ export type ProviderDef = {
   description?: string;
   setupNote?: string;
   credentialLabel?: string;
+  // Connected by signing in at the provider (app/api/integrations/<id>/connect) instead of pasting a token. The value
+  // names what is being signed in to.
+  signIn?: string;
 };
 
 export const GROUPS: [ProviderGroup, string, string][] = [
@@ -49,15 +52,14 @@ export const PROVIDERS: ProviderDef[] = [
     setupNote: 'Add an xAI API key and choose a language model. Import existing Claude or Grok briefs from New idea; chat subscriptions do not supply an API key.',
     fields: [{ key: 'apiKey', label: 'xAI API key', secret: true }, { key: 'model', label: 'Language model', choices: 'models', help: 'Choose a language model available to your key.' }] },
   {
-    id: 'drive', name: 'Google Drive', group: 'projects',
-    description: 'Connect a Google account for project files and folders.',
+    id: 'drive', name: 'Google Drive', group: 'projects', signIn: 'Google Drive',
+    description: 'Sign in with the Google account that owns the project folders. Buffer drafts then use the Final in each project’s Drive folder.',
     docs: 'https://developers.google.com/identity/protocols/oauth2/web-server',
-    keyUrl: 'https://console.cloud.google.com/apis/credentials', credentialLabel: 'Set up OAuth credentials',
-    setupNote: 'Enable the Drive API and authorize your own Google OAuth client with offline access (drive.file scope). Enter its client ID, client secret and refresh token below. API keys cannot access private files. This connects and tests credentials; automatic project folders and uploads are not wired yet.',
+    keyUrl: 'https://console.cloud.google.com/apis/credentials', credentialLabel: 'Open Google Cloud credentials',
+    setupNote: 'Once, in Google Cloud: 1) Enable the Google Drive API. 2) Publish the app under Google Auth Platform > Audience; while it is in Testing, Google ends the sign-in after 7 days. 3) Create an OAuth client of type Web application with the redirect address below. 4) Paste its client ID and secret here and connect. The app can read your Drive to find Finals, and can only add or change files it made itself.',
     fields: [
       { key: 'clientId', label: 'OAuth client ID', secret: true, placeholder: '...apps.googleusercontent.com' },
       { key: 'clientSecret', label: 'OAuth client secret', secret: true },
-      { key: 'refreshToken', label: 'OAuth refresh token', secret: true, help: 'Authorize with your own client in Google OAuth Playground; request offline access. See the setup guide for steps.' },
     ],
   },
   {

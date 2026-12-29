@@ -1650,6 +1650,7 @@ export default function StudioView({ V }) {
                                             </div>
                                             <p style={css("margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted)")}>{ic.desc}</p>
                                             {ic.setupNote ? <p style={css("margin: 0; font-size: 12px; line-height: 1.5; color: var(--muted-2)")}>{ic.setupNote}</p> : null}
+                                            {ic.redirectUri ? <p style={css("margin: 0; font-size: 12px; line-height: 1.5; color: var(--muted-2)")}>Redirect address: <code style={css("user-select: all; overflow-wrap: anywhere; color: var(--ink)")}>{ic.redirectUri}</code></p> : null}
                                             {ic.hasErr ? (
                                               <p role="alert" style={css("margin: 0; font-size: 13px; line-height: 1.45; color: var(--red-ink)")}>{ic.err}</p>
                                             ) : null}

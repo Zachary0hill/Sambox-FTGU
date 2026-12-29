@@ -44,18 +44,19 @@ Additional repairs:
 
 ## Google setup
 
-API keys cannot authorize private Drive or Gmail access. The implementation accepts refresh credentials for a Google OAuth client you control; it does not add a one-click browser OAuth callback flow.
+Google Drive no longer uses these steps: since December 2026 it is connected with **Connect Google Drive** in Workspace Settings > Integrations, which shows its own setup steps and asks for `drive.readonly` and `drive.file`. The steps below are for Gmail.
 
-1. In [Google Cloud credentials](https://console.cloud.google.com/apis/credentials), configure the consent screen and create an OAuth Web application client. Enable Drive API and/or Gmail API in that project. If the consent screen is in testing, add the intended account as a test user.
+API keys cannot authorize private Gmail access. The implementation accepts refresh credentials for a Google OAuth client you control; Gmail has no one-click browser OAuth callback flow.
+
+1. In [Google Cloud credentials](https://console.cloud.google.com/apis/credentials), configure the consent screen and create an OAuth Web application client. Enable the Gmail API in that project. If the consent screen is in testing, add the intended account as a test user.
 2. Add `https://developers.google.com/oauthplayground` as an authorized redirect URI for that client.
 3. Open [Google OAuth Playground](https://developers.google.com/oauthplayground/). In its settings, enable **Use your own OAuth credentials** and enter this client's ID and secret. Request offline access and account consent.
 4. Authorize the appropriate scopes:
-   - Drive: `https://www.googleapis.com/auth/drive.file`.
    - Gmail: `https://www.googleapis.com/auth/gmail.send` and `https://www.googleapis.com/auth/gmail.metadata`.
 5. Exchange the authorization code for tokens. Copy the refresh token into the matching Studio form, together with the same client ID and secret. Do not paste an access token into the refresh-token field.
 6. Save and connect. The server obtains a fresh access token, validates permissions, and performs a read-only API probe before storing credentials.
 
-Drive's `drive.file` grant covers files created/opened with this application; it does not grant access to all pre-existing footage. Google testing-mode grants and revoked credentials may expire; authorize again if the refresh grant stops working. Broader scopes may require Google verification. See [Google offline access](https://developers.google.com/identity/protocols/oauth2/web-server#offline).
+Google testing-mode grants and revoked credentials may expire; authorize again if the refresh grant stops working. Broader scopes may require Google verification. See [Google offline access](https://developers.google.com/identity/protocols/oauth2/web-server#offline).
 
 ## Frame.io setup
 

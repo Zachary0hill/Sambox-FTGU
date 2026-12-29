@@ -110,7 +110,8 @@ test('each visible connector has a module, credential fields and matching sync s
   }
 });
 
-for (const def of PROVIDERS) {
+// Drive is connected by signing in at Google (tests/drive-connect.test.cjs), so it has no pasted credentials to save.
+for (const def of PROVIDERS.filter((p) => !p.signIn)) {
   test(def.name + ': verifies before saving, keeps secrets out of config and response', async () => {
     const fields = fieldsFor(def);
     const res = await save(def.id, fields);
@@ -199,8 +200,8 @@ test('provider errors cannot echo submitted secrets to the browser', async () =>
   assert.ok(body.includes('[redacted]'));
 });
 test('Google credentials refresh on the server, carry scopes and never persist access tokens', async () => {
-  const def = PROVIDERS.find((p) => p.id === 'drive');
-  assert.equal((await save('drive', fieldsFor(def))).status, 200);
+  const def = PROVIDERS.find((p) => p.id === 'gmail');
+  assert.equal((await save('gmail', fieldsFor(def))).status, 200);
   const refresh = requests[0];
   assert.equal(refresh.url, 'https://oauth2.googleapis.com/token');
   assert.equal(refresh.options.body.get('grant_type'), 'refresh_token');
@@ -209,10 +210,16 @@ test('Google credentials refresh on the server, carry scopes and never persist a
 });
 test('Google read-only or unrelated grants cannot masquerade as a ready connection', async () => {
   failure = () => Response.json({ access_token: 'test-token', scope: 'https://www.googleapis.com/auth/drive.readonly' });
-  for (const id of ['drive', 'gmail']) {
-    assert.equal((await save(id, fieldsFor(PROVIDERS.find((p) => p.id === id)))).status, 400);
-  }
+  assert.equal((await save('gmail', fieldsFor(PROVIDERS.find((p) => p.id === 'gmail')))).status, 400);
   assert.equal(rpcCalls.length, 0);
+});
+test('Drive cannot be saved from pasted credentials, and disconnecting still clears it', async () => {
+  const res = await save('drive', { clientId: 'a', clientSecret: 'b', refreshToken: 'c' });
+  assert.equal(res.status, 400); assert.match((await res.json()).error, /Connect Google Drive/);
+  assert.equal(requests.length + rpcCalls.length, 0);
+  connected = { secret: { refreshToken: 'saved' }, config: {} };
+  assert.equal((await route.DELETE(new Request('https://studio.example.test'), { params: Promise.resolve({ provider: 'drive' }) })).status, 200);
+  assert.equal(connected, null);
 });
 test('Frame.io rejects HTML, empty accounts and expired tokens', async () => {
   const fields = fieldsFor(PROVIDERS.find((p) => p.id === 'frame'));

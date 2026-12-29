@@ -12,6 +12,7 @@ export async function POST(request: Request, ctx: RouteContext<'/api/integration
   if (!def) return deny('Unknown integration.', 404);
   const m = await getMember();
   if (!isSuperAdmin(m)) return deny('Only a Super Admin can connect integrations.');
+  if (def.signIn) return deny('Use Connect ' + def.signIn + ' to sign in.', 400);
   const ws = m.ctx.workspace_id;
 
   const body = await request.json().catch(() => ({}));
