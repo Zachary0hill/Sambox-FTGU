@@ -23,7 +23,7 @@ export class DriveFolderError extends Error {
 
 type Props = { ssRole: DriveRole } & Record<string, string>;
 type Folder = { id: string; name?: string; trashed?: boolean };
-export type DriveTarget = 'footage' | 'broll';
+export type DriveTarget = 'footage' | 'broll' | 'final';
 export type DriveDestination = { uploadTo: string; folder: { id: string; url: string; name: string } };
 
 const RECONNECT = 'Google Drive needs permission to add files. Reconnect it in Workspace Settings → Integrations.';
@@ -107,7 +107,7 @@ async function clientFolder(token: string, ws: string, client: { key: string; na
   return (await ensureFolder(token, driveFolderName(client.name) || 'Client', root, { ssRole: 'client', ssWorkspace: ws, ssClient: client.key })).id;
 }
 
-async function projectDestination(token: string, ws: string, projectId: string): Promise<DriveDestination> {
+async function projectDestination(token: string, ws: string, projectId: string, to: DriveTarget): Promise<DriveDestination> {
   const p = await readProject(projectId, ws);
   const live = p.drive_folder_id ? await liveFolder(token, p.drive_folder_id) : null;
   let id = live?.id || '';
@@ -126,8 +126,8 @@ async function projectDestination(token: string, ws: string, projectId: string):
     if (id !== mine.id && !found) await drive(token, '/' + mine.id, {}, { method: 'PATCH', body: { trashed: true } }).catch(() => undefined);
   }
   const footage = await ensureFolder(token, 'Footage', () => id, { ssRole: 'footage', ssProject: p.id });
-  await ensureFolder(token, 'Final', () => id, { ssRole: 'final', ssProject: p.id });
-  return { uploadTo: footage.id, folder: { id, url: driveFolderUrl(id), name } };
+  const final = await ensureFolder(token, 'Final', () => id, { ssRole: 'final', ssProject: p.id });
+  return { uploadTo: to === 'final' ? final.id : footage.id, folder: { id, url: driveFolderUrl(id), name } };
 }
 
 // The client's B-roll for one shoot day, linked on the project rather than copied into it.
@@ -158,7 +158,7 @@ async function destination(token: string, ws: string, projectId: string, to: Dri
   const run = (queue.get(ws) || Promise.resolve()).catch(() => undefined).then(async () => {
     const hit = recent.get(key);
     if (hit && Date.now() - hit.at < REUSE_MS) return hit.value;
-    const value = await (to === 'broll' ? brollDestination : projectDestination)(token, ws, projectId);
+    const value = await (to === 'broll' ? brollDestination(token, ws, projectId) : projectDestination(token, ws, projectId, to));
     for (const [k, v] of recent) if (Date.now() - v.at >= REUSE_MS) recent.delete(k);
     recent.set(key, { at: Date.now(), value });
     return value;
@@ -186,7 +186,7 @@ export async function openDriveUpload(ws: string, projectId: string, to: DriveTa
         Authorization: 'Bearer ' + token, 'Content-Type': 'application/json; charset=UTF-8',
         'X-Upload-Content-Type': file.mimeType, 'X-Upload-Content-Length': String(file.size), ...(origin ? { Origin: origin } : {}),
       },
-      body: JSON.stringify({ name: file.name, parents: [dest.uploadTo], appProperties: { ssRole: 'clip', ssProject: projectId } }),
+      body: JSON.stringify({ name: file.name, parents: [dest.uploadTo], appProperties: { ssRole: to === 'final' ? 'cut' : 'clip', ssProject: projectId } }),
     });
     if (!res.ok) throw driveFailure(res.status, await res.json().catch(() => null));
     const sessionUrl = res.headers.get('location');

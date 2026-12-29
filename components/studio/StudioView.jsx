@@ -6,6 +6,7 @@ import IdeaPlanning from './IdeaPlanning';
 import IdeaImport from './IdeaImport';
 import ImportVideos from './ImportVideos';
 import IdeaMarquee from './IdeaMarquee';
+import FilmList from './FilmList';
 import NextImage from 'next/image';
 // Generated from the design canvas (YouTube Studio Unified Board, Main.dc.html) by a markup converter.
 // Hand edits are marked with "app:" comments.
@@ -3070,6 +3071,7 @@ export default function StudioView({ V }) {
                   <>
                     {V.ids.handoff && <HandoffPreview {...V.ids.handoff} />}
                     {V.ids.send && <SendToProduction {...V.ids.send} weekStart={V.weekStart} />}
+                    {V.ids.footageSend && <SendToProduction key={V.ids.footageSend.ideas[0].id} {...V.ids.footageSend} weekStart={V.weekStart} />}
                     {V.ids.convert ? <IdeaConvert {...V.ids.convert} /> : null}
                     {/* app: research run strip (Super Admin), live through the research_runs realtime subscription */}
                     {V.ids.rs.hasPanel ? (
@@ -3215,6 +3217,8 @@ export default function StudioView({ V }) {
                     ) : null}
                     {V.ids.isBoard ? <IdeasBoard b={V.ids.board} /> : null}
                     {V.ids.isIg ? <IgGrid g={V.ids.ig} /> : null}
+                    {/* app: To film, approved ideas and new projects with their scripts until footage is added */}
+                    {V.ids.film.on ? <FilmList f={V.ids.film} /> : null}
                     {V.ids.isEmpty ? (
                       <div style={css("display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 64px 16px; border: 1px dashed var(--border-2); border-radius: 20px; text-align: center")}>
                         <p style={css("margin: 0; font-size: 16px; font-weight: 600; color: var(--ink)")}>{V.ids.tb.search.noMatches ? 'No ideas match this search' : 'Nothing in this view'}</p>

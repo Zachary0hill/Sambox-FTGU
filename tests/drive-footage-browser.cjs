@@ -62,13 +62,21 @@ window.XMLHttpRequest=class{constructor(){this.upload={};}open(){}setRequestHead
 const real=f.A;f.A=new Proxy({savePrefs:()=>{},saveWorkloadSnapshot:()=>{},
  uploadFiles:(r,kind,files)=>{window.calls.push('files:'+files.map(x=>x.name).join(','));},
  uploadFootage:(r,files,to,can)=>{queue.addFootage({projectId:r.id,to,label:r.job+' · '+r.title,files,useFiles:can?(list)=>{f.A.uploadFiles(r,'other',list);}:null});},
- dropOnProject:async(r,reading,can)=>{const d=await reading;if(d.footage.length)f.A.uploadFootage(r,d.footage,'footage',can);if(d.other.length)f.A.uploadFiles(r,'other',d.other);},
+ dropOnProject:async(r,reading,can,finished)=>{const d=await reading;if(d.footage.length)f.A.uploadFootage(r,d.footage,finished?'final':'footage',can);if(d.other.length)f.A.uploadFiles(r,'other',d.other);},
  pickFiles:(accept,many,then)=>then([new File(['x'.repeat(2e6)],'Broll.MOV',{type:'video/quicktime'})]),
+ setField:(r,k,v)=>{window.calls.push('set:'+r.job+':'+k+'='+v);},toast:(t)=>{window.calls.push('toast:'+t);},setIdeaCover:(i,file)=>{window.calls.push('cover:'+file.name);},
+ ideaHistory:()=>[],loadPreviews:()=>{},filmIdea:async(i,files,choice)=>{window.calls.push('film:'+i.id+':'+choice.status+':'+(choice.type||'format'));const r={id:'made',job:'QA-7',title:i.title};f.A.uploadFootage(r,files,'footage',true);return {r,covers:0};},
 },{get:(t,k)=>t[k]||real[k]});
+// Ideas > To film: one approved idea and two new projects that carry an approved idea's script.
+window.films=()=>{f.D.statuses=[...f.D.statuses,{id:'edit',label:'Editing',stage:'post_production',color_token:'blue',sort:3}];
+ const say=n=>({beats:[{time:'0:00',label:'Hook',text:'This printer paid for itself in '+n+' weeks. Here is the math nobody shows you.'},{time:'0:08',label:'The numbers',text:'Forty shirts a day, eleven dollars a shirt.\\n\\nThat is the whole machine, covered, before your second reorder lands on the dock.'},{time:'0:24',label:'Call to action',text:'Comment PRINT and we will send you the spreadsheet.'}]});
+ const made=(id,job,title,n,over)=>({...f.D.rows[0],id,job,title,ideaPackage:{brand:'Audit Channel',hook:'Paid off in '+n+' weeks',script:say(n)},driveFolderId:null,driveUrl:'',...over});
+ f.D.rows=[...f.D.rows,made('film1','QA-2','What a DTF printer earns in its first month',5,{film:'Nov 12'}),made('film2','QA-3','Three mistakes that ruin a transfer',9,{film:''})];
+ f.D.ideas=f.D.ideas.map(i=>i.id==='idea3'?{...i,title:'Why shops quit screen printing',script:say(3)}:i);draw();};
 window.link=()=>{f.D.rows=f.D.rows.map(r=>({...r,driveFolderId:'f',driveUrl:'https://drive.google.com/drive/folders/f'}));draw();};
 window.role=(dbRole,perms)=>{f.me.dbRole=dbRole;f.me.perms=new Set(perms);draw();};
 // A real drag event with files in it.
-window.drag=(type,el,names)=>{const dt=new DataTransfer();for(const n of names)dt.items.add(new File(['x'.repeat(2e6)],n,{type:n.endsWith('.pdf')?'application/pdf':'video/quicktime'}));
+window.drag=(type,el,names)=>{const dt=new DataTransfer();for(const n of names)dt.items.add(new File(['x'.repeat(2e6)],n,{type:n.endsWith('.pdf')?'application/pdf':n.endsWith('.png')?'image/png':'video/quicktime'}));
  const e=new DragEvent(type,{bubbles:true,cancelable:true,dataTransfer:dt});el.dispatchEvent(e);return e.defaultPrevented;};
 window.renderPage('projects',{view:'kanban'});`;
 (async()=>{const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});try{
@@ -99,6 +107,14 @@ window.renderPage('projects',{view:'kanban'});`;
   await dialog.getByText(/The first one makes a numbered Drive folder/).waitFor();await fits('footage');await shot('drive-window-empty');
   await page.evaluate(()=>window.link());await dialog.getByText(/Buffer drafts only use that one/).waitFor();
   assert.equal(await dialog.getByRole('link',{name:'Open Drive folder'}).getAttribute('href'),'https://drive.google.com/drive/folders/f');
+  // The finished video has its own button, and its own side of the window while files are dragged over it.
+  await dialog.getByRole('button',{name:'Add finished video'}).click();await tray.getByText(/Finished video/).waitFor();await tray.getByText('0 of 1 finished video saved to Drive').waitFor();
+  await finish();await tray.getByRole('button',{name:'Dismiss'}).click();
+  await dialog.evaluate(el=>window.drag('dragover',el,['Cut.mp4']));const side=page.locator('[data-drop="final"]');await side.waitFor();
+  await side.evaluate(el=>window.drag('dragover',el,['Cut.mp4']));await page.locator('[data-drop="final"][data-on]').waitFor();await shot('drive-window-drag');
+  await side.evaluate(el=>window.drag('drop',el,['Cut.mp4']));await side.waitFor({state:'detached'});
+  await tray.getByText('0 of 1 finished video saved to Drive').waitFor();assert.deepEqual((await page.evaluate(()=>window.calls)).filter(c=>/^final/.test(c)),['final:Broll.MOV','final:Cut.mp4']);
+  await finish();await tray.getByRole('button',{name:'Dismiss'}).click();
   await dialog.getByRole('button',{name:'Add shared B-roll'}).click();await tray.getByText(/Shared B-roll/).waitFor();
   assert.ok((await tray.boundingBox()).width<=width);await fits('uploading');await shot('drive-window-uploading');await finish();
   await tray.getByRole('button',{name:'Dismiss'}).click();
@@ -112,7 +128,40 @@ window.renderPage('projects',{view:'kanban'});`;
   await page.evaluate(()=>{window.calls=[];window.role('editor',['assets:create','assets:view']);});
   await dialog.getByRole('link',{name:'Open Drive folder'}).waitFor();await dialog.getByRole('button',{name:'Add footage'}).waitFor({state:'detached'});
   await dialog.evaluate(el=>window.drag('drop',el,['G.MOV']));assert.deepEqual(await page.evaluate(()=>window.calls),['files:G.MOV']);
+  // Ideas > To film: the list, a script to read on set, and footage that sends each one to editing.
+  await page.evaluate(()=>{window.connected=true;window.calls=[];window.role('super_admin',['assets:create','projects:edit']);window.films();window.renderPage('ideas',{openJob:'',iLayout:'board'});});
+  if(width<768)await page.getByRole('combobox',{name:'Stage'}).selectOption({label:'To film · 3'});
+  else await page.getByRole('group',{name:'Layout'}).getByRole('button',{name:'To film'}).click();
+  const list=page.getByRole('region',{name:'To film'});await list.getByRole('heading',{name:'What a DTF printer earns in its first month'}).waitFor();
+  assert.deepEqual(await list.getByRole('heading').allTextContents(),['What a DTF printer earns in its first month','Three mistakes that ruin a transfer','Why shops quit screen printing']);
+  await list.getByText('Audit Channel · QA-2 · Films Nov 12').waitFor();await fits('to film');await shot('film-list');
+  await list.getByRole('button',{name:'Read script: What a DTF printer earns in its first month'}).click();
+  const reader=page.locator('dialog.film-reader');await reader.getByText('Forty shirts a day',{exact:false}).waitFor();
+  const px=()=>reader.locator('.film-script').evaluate(el=>parseFloat(getComputedStyle(el).fontSize));const was=await px();
+  await reader.getByRole('button',{name:'Larger text'}).click();assert.ok(await px()>was);await shot('film-script');
+  assert.ok(await reader.locator('.film-script h3').nth(1).evaluate(el=>parseFloat(getComputedStyle(el).marginTop)>10));const box=await reader.boundingBox();if(width<768)assert.deepEqual([box.x,box.y,box.width,box.height],[0,0,width,900]);
+  assert.ok(await reader.evaluate(el=>[...el.querySelectorAll('button')].every(b=>b.offsetHeight>=44)));
+  await reader.getByRole('button',{name:'Next'}).click();await reader.getByRole('heading',{name:'Three mistakes that ruin a transfer'}).waitFor();
+  await reader.getByRole('button',{name:'Add footage'}).click();await reader.waitFor({state:'detached'});await tray.getByText('0 of 1 clip saved to Drive').waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.calls),['footage:Broll.MOV','set:QA-3:status=Editing']);await finish();await tray.getByRole('button',{name:'Dismiss'}).click();
+  // An idea asks for the content type first.
+  await page.evaluate(()=>{window.calls=[];});await list.getByRole('button',{name:'Add footage: Why shops quit screen printing'}).click();
+  const ask=page.getByRole('dialog',{name:'Add footage'});await ask.getByText(/in Editing and uploads 1 clip to its Google Drive folder/).waitFor();const at=await ask.boundingBox();assert.ok(at.x>=0&&at.x+at.width<=width,'the dialog fits at '+width);await shot('film-idea');
+  assert.ok(await ask.getByRole('button',{name:'Create project and upload'}).isDisabled());await ask.getByLabel('Content type').selectOption('type');
+  await ask.getByRole('button',{name:'Create project and upload'}).click();await ask.waitFor({state:'detached'});await tray.getByText(/QA-7/).waitFor();
+  assert.equal((await page.evaluate(()=>window.calls))[0],'film:idea3:edit:type');await finish();await tray.getByRole('button',{name:'Dismiss'}).click();
+  if(width>768){
+   // On the board: a card takes footage, and the idea window tells footage from a cover image.
+   await page.getByRole('group',{name:'Layout'}).getByRole('button',{name:'Board'}).click();const idea=page.locator('[data-card-id="idea0"]');await idea.waitFor();
+   assert.ok(await idea.evaluate(el=>window.drag('dragover',el,['A.MOV'])));await idea.getByText('Drop footage to send it to editing').waitFor();await shot('film-card-drop');
+   await idea.evaluate(el=>window.drag('drop',el,['A.MOV','B.MOV']));await ask.getByText(/uploads 2 clips/).waitFor();await ask.getByRole('button',{name:'Close'}).click();await ask.waitFor({state:'detached'});
+   await page.evaluate(()=>{window.calls=[];window.renderPage('ideas',{ideaOpen:'idea0'});});const win=page.locator('.ir-dlg');await win.waitFor();
+   await win.evaluate(el=>window.drag('dragenter',el,['cover.png']));await win.getByText(/Drop to (add a|replace the) cover/).waitFor();await win.evaluate(el=>window.drag('drop',el,['cover.png']));
+   await page.waitForFunction(()=>window.calls.includes('cover:cover.png'));
+   await win.evaluate(el=>window.drag('dragenter',el,['A.MOV']));await win.getByText('Drop footage to send it to editing').waitFor();await win.evaluate(el=>window.drag('drop',el,['A.MOV']));
+   await ask.getByText(/uploads 1 clip/).waitFor();await win.waitFor({state:'detached'});
+  }
   assert.deepEqual(errors,[]);
  }));
- console.log('Footage drops pass at 1440 and 390');
+ console.log('Footage, finished video and To film pass at 1440 and 390');
 }finally{await browser.close();}})().catch(error=>{console.error(error);process.exitCode=1;});

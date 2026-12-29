@@ -185,6 +185,16 @@ test('a raw clip is never chosen as the Final; only the Final folder counts', as
   assert.equal((await f.final.findDriveFinal(PID, 'ws')).file.id, cut.id);
 });
 
+test('a finished video goes in Final and is the one Buffer gets, whatever it is called', async () => {
+  const f = fixture();
+  assert.equal((await f.post({ project: PID, to: 'final', name: 'Rough draft FINAL.mp4', size: 100, mimeType: 'video/mp4' })).status, 200);
+  assert.equal((await f.post({ project: PID, to: 'final', name: 'zip draft v2.mp4', size: 200, mimeType: 'video/mp4' })).status, 200);
+  await f.open('IMG_1.MOV'); await f.post({ project: PID, to: 'elsewhere', name: 'IMG_2.MOV', size: 100 });
+  assert.deepEqual(f.uploads.map((u) => [u.path.split('/').at(-1), u.appProperties.ssRole]), [['Final', 'cut'], ['Final', 'cut'], ['Footage', 'clip'], ['Footage', 'clip']]);
+  assert.equal(f.named('Final').length, 1);
+  assert.equal((await f.final.findDriveFinal(PID, 'ws')).file.name, 'zip draft v2.mp4', 'the newest one, though another is named final');
+});
+
 test('footage stays out even when it is linked directly, shared, or Drive was reconnected', async () => {
   const f = fixture();
   await f.open('IMG_1.MOV'); await f.open('IMG_2.MOV', { to: 'broll' });

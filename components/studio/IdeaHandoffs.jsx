@@ -51,8 +51,9 @@ export function HandoffPreview({ data, busy, close, confirm }) {
 const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
 
 // Ideas > bulk bar > Send to production. One set of choices covers every selected idea.
-export function SendToProduction({ ideas, skipped, unchecked, limit, stages, types, byFormat, canAssign, editors, weekStart, close, confirm }) {
-  const [choice, setChoice] = useState({ status: stages[0]?.id || '', type: '', due: '', editor: '' });
+// `footage` is how many clips were dropped on one idea: it was filmed, so there is no stage to choose.
+export function SendToProduction({ ideas, skipped, unchecked, limit, stages, types, byFormat, canAssign, editors, weekStart, footage, close, confirm }) {
+  const [choice, setChoice] = useState({ status: stages[0]?.id || '', type: footage && byFormat ? 'format' : '', due: '', editor: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const pick = patch => { setChoice(old => ({ ...old, ...patch })); setError(''); };
@@ -65,15 +66,15 @@ export function SendToProduction({ ideas, skipped, unchecked, limit, stages, typ
     try { await confirm({ ...choice, type: choice.type === 'format' ? '' : choice.type }); }
     catch (e) { setError(e.message || 'The projects could not be confirmed. Try again; nothing will be created twice.'); setBusy(false); }
   }
-  return <Dialog title="Send to production" close={close} busy={busy}>
+  return <Dialog title={footage ? 'Add footage' : 'Send to production'} close={close} busy={busy}>
     <form className="idea-send" onSubmit={submit}>
-      <p>{ideas.length ? 'Creates ' + plural(ideas.length, 'project') + ' now, without the approval steps.' : 'None of the selected ideas can be sent.'}</p>
-      <fieldset disabled={busy}>
+      <p>{footage ? 'Creates a project from “' + ideas[0].title + '” in ' + stages[0].status + ' and uploads ' + plural(footage, 'clip') + ' to its Google Drive folder.' : ideas.length ? 'Creates ' + plural(ideas.length, 'project') + ' now, without the approval steps.' : 'None of the selected ideas can be sent.'}</p>
+      {!footage && <fieldset disabled={busy}>
         <legend>Stage</legend>
         <div className="idea-send-stages">{stages.map(x => <label key={x.id}>
           <input type="radio" name="idea-send-stage" checked={choice.status === x.id} onChange={() => pick({ status: x.id })} />
           <span><strong>{x.label}</strong><small>Starts in {x.status}</small></span></label>)}</div>
-      </fieldset>
+      </fieldset>}
       <label htmlFor="idea-send-type">Content type</label>
       <select id="idea-send-type" required disabled={busy} value={choice.type} onChange={e => pick({ type: e.target.value })}>
         <option value="" disabled>Choose a content type</option>
@@ -94,7 +95,7 @@ export function SendToProduction({ ideas, skipped, unchecked, limit, stages, typ
       {skipped.length > 0 && <div role="note"><strong>{plural(skipped.length, 'idea')} will not be sent</strong><ul>{skipped.map((text, n) => <li key={n}>{text}</li>)}</ul></div>}
       {over && <p role="alert">Send up to {limit} ideas at a time. {ideas.length} are selected.</p>}
       {error && <p role="alert">{error}</p>}
-      <footer><button type="submit" className="idea-send-go" disabled={!ready || busy}>{busy ? 'Creating…' : 'Create ' + plural(ideas.length, 'project')}</button></footer>
+      <footer><button type="submit" className="idea-send-go" disabled={!ready || busy}>{busy ? 'Creating…' : footage ? 'Create project and upload' : 'Create ' + plural(ideas.length, 'project')}</button></footer>
     </form>
   </Dialog>;
 }
