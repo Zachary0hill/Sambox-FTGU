@@ -44,7 +44,7 @@ export default function DateField({ id, value, onChange, placeholder = 'Pick a d
   useEffect(() => {
     if (!open || !gridRef.current) return;
     const el = gridRef.current.querySelector('[data-day="' + isoOf(focus) + '"]');
-    if (el) el.focus();
+    if (el) el.focus({ preventScroll: true }); // Scrolling would close the panel (see above).
   }, [open, focus]);
 
   const pick = (d) => { onChange(isoOf(d)); close(true); };

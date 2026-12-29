@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { actionsFor, triggerById } from './catalog';
+import { actionById, actionsFor, triggerById, triggerFitsRequest, triggerFromRequest } from './catalog';
 import { emptyGraph, FIELDS, newId, webhookToken, type Crit, type Node } from './graph';
 import { parseRule } from './schedule';
 
@@ -24,6 +24,20 @@ export const planSchema = z.object({
   steps: z.array(step).max(40),
 });
 
+// Models split one action into a step per clause ("send it to Buffer", "save it as a draft"). Back-to-back copies of
+// an action that takes no message do the same thing twice, so one is kept. Move Status to the next step is left alone:
+// two in a row move two stages.
+export function once(steps: Node[]) {
+  return steps.filter((n, i) => {
+    const prev = steps[i - 1];
+    return !(prev && n.type === 'action' && prev.type === 'action' && n.key && n.key === prev.key
+      && n.key !== 'status_next' && !actionById(n.key)?.message);
+  });
+}
+
+const uses = (steps: PlanStep[], key: string): boolean =>
+  steps.some(s => (s.type === 'action' && s.key === key) || (s.type === 'split' && (uses(s.yes, key) || uses(s.no, key))));
+
 export function buildGraph(plan: z.infer<typeof planSchema>, request: string, choices: Choices, workspaceTz: string) {
   const graph = emptyGraph();
   graph.byAgent = true;
@@ -34,6 +48,19 @@ export function buildGraph(plan: z.infer<typeof planSchema>, request: string, ch
   graph.trigger.key = def?.key || '';
   graph.trigger.text = t.request;
   graph.trigger.value = values ? values.find(([id]) => id === t.value)?.[0] || '' : '';
+  // Small models pick a trigger that contradicts their own restatement of it (Editor Status → Approved for "Status
+  // changes to Scheduled"). When the sentence names exactly one stage, it wins over the picked key and value. A blank or
+  // invented value stays blank, so the canvas asks for it.
+  if (t.request && graph.trigger.value && !triggerFitsRequest(graph.trigger.key, graph.trigger.value, t.request)) {
+    const named = triggerFromRequest(t.request, (choices.status || []).map(([id]) => id));
+    if (named) Object.assign(graph.trigger, named);
+  }
+  // A Scheduled handoff to Buffer drafts uses Project enters Scheduled in Publishing: it fires on the same move, and the
+  // Buffer drafts queue only counts a live workflow on that trigger (buffer_draft_readiness).
+  if (graph.trigger.key === 'status' && graph.trigger.value.toLowerCase() === 'scheduled' && uses(plan.steps, 'buffer_draft')) {
+    graph.trigger.key = 'publishing_scheduled';
+    graph.trigger.value = '';
+  }
   if (def?.key === 'webhook') graph.trigger.value = webhookToken();
   if (def?.key === 'schedule') {
     const tz = t.timezone || workspaceTz;
@@ -65,7 +92,7 @@ export function buildGraph(plan: z.infer<typeof planSchema>, request: string, ch
       case 'setup': return missing(s.requirement);
       case 'action':
         if (!actionsFor(graph.trigger.key).some(a => a.key === s.key)) return missing('Choose an action for ' + s.key);
-        return {...base, ...s};
+        return {...base, ...s, message: actionById(s.key)?.message ? s.message : ''};
       case 'task': {
         const owner = s.owner && resolve(s.owner,choices.person);
         return {...base,...s,owner,...(s.owner && !owner ? {ownerRequest:s.owner} : {})};
@@ -73,11 +100,11 @@ export function buildGraph(plan: z.infer<typeof planSchema>, request: string, ch
       case 'delay':
       case 'approval': return {...base, ...s};
       case 'split': return {...base, type:'split', name:s.name, paths:[
-        {id:newId('p'), name:'Yes', when:s.when.map(checkedRule), steps:s.yes.map(n => node(n,depth+1))},
-        {id:newId('p'), name:'No', when:[], steps:s.no.map(n => node(n,depth+1))},
+        {id:newId('p'), name:'Yes', when:s.when.map(checkedRule), steps:once(s.yes.map(n => node(n,depth+1)))},
+        {id:newId('p'), name:'No', when:[], steps:once(s.no.map(n => node(n,depth+1)))},
       ]};
     }
   }
-  graph.steps = plan.steps.map(n => node(n,0));
+  graph.steps = once(plan.steps.map(n => node(n,0)));
   return graph;
 }

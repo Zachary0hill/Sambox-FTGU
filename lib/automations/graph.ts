@@ -14,7 +14,7 @@
 // Messages can carry data tokens, {{project.title}} and friends, filled in when the step runs (fillTokens).
 
 import { parseRule } from './schedule';
-import { actionById, actionsOf, triggerOf, triggerText, hasNoProject, validDigestChannel, triggerById, scopeOf, fits, ACTIONS } from './catalog';
+import { actionById, actionsOf, triggerOf, triggerText, hasNoProject, validDigestChannel, triggerById, scopeOf, fits, triggerFitsRequest, ACTIONS } from './catalog';
 
 export type Kind = 'automation' | 'process' | 'idea';
 export type TagType = 'project' | 'idea' | 'client' | 'person' | 'status' | 'channel' | 'brand' | 'connector' | 'video' | 'buffer';
@@ -32,8 +32,9 @@ export type Node = {
   timeoutHours?: number;                                // approval: hours until it rejects itself (0: never)
 };
 // filters: "Only when" rules checked against the run's project before any step. tz: a schedule's timezone.
-// secret: a webhook's optional key (the x-workflow-key header).
-export type Trigger = { key: string; value: string; text: string; tags: Tag[]; filters?: Crit[]; tz?: string; secret?: string };
+// secret: a webhook's optional key (the x-workflow-key header). confirmed: a person chose or kept this trigger in the
+// canvas, so it no longer has to match the Automations Agent's description of it (text).
+export type Trigger = { key: string; value: string; text: string; tags: Tag[]; filters?: Crit[]; tz?: string; secret?: string; confirmed?: boolean };
 // Optional extras the workflow builder keeps with the graph (lib/workflow/graph.js): description, owner, per-workflow
 // run settings, the last test result, whether Studio Assistant drafted it, and the template it started from.
 export type GraphExtras = { description?: string; owner?: string; settings?: Record<string, unknown>; lastTest?: unknown; byAgent?: boolean; builderModel?: string; template?: string };
@@ -189,8 +190,15 @@ export function compile(g: Graph, statusLabel?: (v: string) => string) {
 const STEP_NAME: Record<string, string> = { ai: 'Assistant', data: 'Board data' };
 // data 'get_project' is a no-op at run time: the runner already loads the run's project for every step.
 // An approval step runs: it parks the run until a Super Admin approves or rejects (lib/automations/run.ts).
+// connected.bufferChannels: how many Buffer channels are usable (not locked or disconnected), when known.
+export function bufferDraftGap(channels: unknown) {
+  const count = typeof channels === 'number' ? channels : null;
+  if (count === 0) return 'Buffer has no usable channels. Reconnect them in Buffer, then assign each one to its client’s brand.';
+  return (count === 1 ? 'Your Buffer channel is not' : count ? 'None of your ' + count + ' Buffer channels is' : 'No Buffer channel is') + ' assigned to a brand yet, so drafts have nowhere to go. '
+    + 'Open a project’s Social post → Buffer drafts, choose its brand and turn on that brand’s channels. Each project also needs an approved edit and its Final video chosen there.';
+}
 export const cannotRunYet = (n: Node) => n.type === 'ai' || (n.type === 'data' && (n.key || 'get_project') !== 'get_project');
-export function issuesOf(g: Graph, connected: Record<string, boolean>) {
+export function issuesOf(g: Graph, connected: Record<string, boolean | number>) {
   const out: { id: string; level: 'warn' | 'info'; title: string; body: string }[] = [];
   const runs = g.kind === 'automation';
   const warn = runs ? 'warn' as const : 'info' as const;
@@ -201,7 +209,12 @@ export function issuesOf(g: Graph, connected: Record<string, boolean>) {
   if (runs && g.trigger.key === 'schedule' && !parseRule(g.trigger.value)) out.push({ id: 'trigger', level: warn, title: 'Choose a delivery time', body: 'Set the schedule in Trigger setup.' });
   if (runs && (g.trigger.filters || []).some((c) => !critDone(c))) out.push({ id: 'trigger', level: 'warn', title: 'Finish the trigger filter', body: 'An Only when rule has no value picked.' });
   if (runs && hasNoProject(g.trigger.key) && (g.trigger.filters || []).length) out.push({ id: 'trigger', level: 'warn', title: 'Remove the trigger filters', body: 'Schedules and webhooks run without a project, so Only when rules can never match.' });
+  if (runs && g.byAgent && !g.trigger.confirmed && g.trigger.key && !triggerFitsRequest(g.trigger.key, g.trigger.value, g.trigger.text)) {
+    const picked = triggerText(g.trigger.key, g.trigger.value);
+    out.push({ id: 'trigger', level: 'warn', title: 'Check the trigger', body: 'You asked for “' + g.trigger.text + '”, but this runs when ' + picked + '. Change it, or save it in Trigger setup to keep it.' });
+  }
   const noProject = runs && hasNoProject(g.trigger.key);
+  let bufferNoted = false;
   const idea = scopeOf(g.trigger.key) === 'idea';
   if (runs && idea && g.trigger.filters?.length) out.push({id:'trigger', level:warn, title:'Remove project filters', body:'Idea triggers have no project to check.'});
   let work = 0;
@@ -216,7 +229,11 @@ export function issuesOf(g: Graph, connected: Record<string, boolean>) {
         if (!validDigestChannel(n.message || '')) out.push({ id: n.id, level: warn, title: 'Choose a Slack channel', body: 'Search the Slack channels the bot has joined and choose a destination.' });
       }
       if (runs && n.key === 'slack_admin' && connected.slack && connected.slackAlertChannel === false) out.push({id:n.id,level:warn,title:'Set the Slack alerts channel',body:'Choose the Alerts channel in the Slack integration settings.'});
-      if (runs && n.key === 'buffer_draft' && connected.bufferDraftMapping === false) out.push({ id: n.id, level: warn, title: 'Map a Buffer channel', body: 'In the project’s Social post, map a Buffer channel to its brand and choose the approved Final video.' });
+      // One workspace-wide gap, so it is listed once however many Buffer draft steps there are.
+      if (runs && n.key === 'buffer_draft' && connected.buffer && connected.bufferDraftMapping === false && !bufferNoted) {
+        bufferNoted = true;
+        out.push({ id: n.id, level: warn, title: 'Assign Buffer channels to brands', body: bufferDraftGap(connected.bufferChannels) });
+      }
       if (!def) out.push({ id: n.id, level: warn, title: n.note ? 'Manual setup required' : 'Choose an action', body: n.note ? 'Choose an action for “' + n.note + '” or remove this step.' : 'This step has no action yet.' });
       else if (noProject && def.scope !== 'any') out.push({ id: n.id, level: 'warn', title: '"' + def.label + '" needs a project', body: 'A schedule or webhook starts a run with no project, so this step has nothing to act on. Use a step that does not need one, such as a Slack message or a To-Do.' });
       else if (runs && g.trigger.key && !fits(def,scopeOf(g.trigger.key))) out.push({id:n.id, level:warn, title:'Choose an action for this trigger', body:def.label + ' cannot run on this trigger.'});

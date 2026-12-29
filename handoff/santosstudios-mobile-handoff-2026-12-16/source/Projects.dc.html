@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Projects, mobile</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Montserrat:wght@900&amp;display=swap">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#111111}
+a{color:#111111}a:hover{color:#2A2A2A}
+button{font-family:inherit}
+main::-webkit-scrollbar{display:none}
+body{text-wrap:pretty}h1,h2{text-wrap:balance}
+button,a,select,input,textarea{-webkit-tap-highlight-color:transparent}
+button:active{opacity:0.72}
+button:focus-visible,a:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #111111;outline-offset:2px}
+label:has(input:focus-visible){outline:2px solid #111111;outline-offset:1px}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; box-sizing: border-box; background: #EBEBEB; font-family: Inter, system-ui, sans-serif; color: #111111">
+
+  <header style="position: absolute; top: 0; left: 0; right: 0; height: 56px; box-sizing: border-box; padding: 0 6px 0 16px; display: flex; align-items: center; gap: 8px; background: #FFFFFF; border-bottom: 1px solid #E6E6E6; z-index: 4">
+    <div style="display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0">
+      <span style="font-family: Montserrat, Inter, sans-serif; font-weight: 900; font-size: 22px; line-height: 1; letter-spacing: -0.03em">Projects</span>
+      <span style="font-size: 12px; color: #666666; line-height: 1.2">December 1, 2026</span>
+    </div>
+    
+    <button aria-label="More: Buffer draft queue, To-Dos, Activity, save view" style="width: 44px; height: 44px; border: 0; border-radius: 12px; background: transparent; color: #2A2A2A; display: inline-flex; align-items: center; justify-content: center">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg>
+    </button>
+  </header>
+
+  <main style="position: absolute; top: 56px; left: 0; right: 0; bottom: 84px; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 16px 0 88px; display: flex; flex-direction: column; gap: 14px">
+
+    <div role="tablist" aria-label="Project views" style="margin: 0 16px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 2px; border-radius: 14px; background: #E0E0E0">
+      <button role="tab" aria-selected="true" style="min-height: 44px; border: 0; border-radius: 12px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,0.08); font-size: 13px; font-weight: 600; color: #111111">Cards</button>
+      <button role="tab" aria-selected="false" style="min-height: 44px; border: 0; border-radius: 12px; background: transparent; font-size: 13px; font-weight: 600; color: #555555">Kanban</button>
+      <button role="tab" aria-selected="false" style="min-height: 44px; border: 0; border-radius: 12px; background: transparent; font-size: 13px; font-weight: 600; color: #555555">Timeline</button>
+      <button role="tab" aria-selected="false" style="min-height: 44px; border: 0; border-radius: 12px; background: transparent; font-size: 13px; font-weight: 600; color: #555555">Calendar</button>
+    </div>
+
+    <div style="padding: 0 16px; display: flex; gap: 8px">
+      <label style="flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; box-sizing: border-box; border: 1px solid #E0E0E0; border-radius: 12px; background: #FFFFFF; color: #707070">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M21 21l-4.3-4.3"></path></svg>
+        <span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search projects</span>
+        <input type="search" placeholder="Search projects" style="flex: 1; min-width: 0; align-self: stretch; border: 0; background: transparent; font-family: inherit; font-size: 16px; color: #111111; outline: none">
+      </label>
+      <button style="display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 1px solid #111111; border-radius: 12px; background: #FFFFFF; font-size: 14px; font-weight: 600; color: #111111">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"></path></svg>View<span style="min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; background: #111111; color: #FFFFFF; font-size: 11px; font-weight: 700; line-height: 20px; text-align: center">1</span>
+      </button>
+    </div>
+
+    <div style="display: flex; gap: 8px; padding: 0 16px"><label style="position: relative; flex: 1; min-width: 0; display: flex"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Channel</span><select defaultValue="any" style="appearance: none; -webkit-appearance: none; width: 100%; min-height: 44px; margin: 0; padding: 0 38px 0 14px; box-sizing: border-box; border: 1px solid #E0E0E0; border-radius: 12px; background: #FFFFFF; font-family: inherit; font-size: 16px; font-weight: 600; color: #111111; text-overflow: ellipsis"><option value="any">Channel: Any</option><option value="jxs">JohnXSantos</option><option value="pod">POD HUT</option><option value="cf">Completeful</option><option value="zz">ZZMEDIA</option></select><span style="position: absolute; right: 12px; top: 50%; margin-top: -9px; pointer-events: none; color: #555555; display: flex"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></span></label><label style="position: relative; flex: 1; min-width: 0; display: flex"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Filter</span><select defaultValue="none" style="appearance: none; -webkit-appearance: none; width: 100%; min-height: 44px; margin: 0; padding: 0 38px 0 14px; box-sizing: border-box; border: 1px solid #E0E0E0; border-radius: 12px; background: #FFFFFF; font-family: inherit; font-size: 16px; font-weight: 600; color: #111111; text-overflow: ellipsis"><option value="none">Filter: None</option><option value="todos">Has to-dos · 0</option><option value="activity">New activity · 0</option><option value="late">Late</option><option value="mine">Assigned to me</option></select><span style="position: absolute; right: 12px; top: 50%; margin-top: -9px; pointer-events: none; color: #555555; display: flex"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></span></label></div>
+
+    <div style="margin: 0 16px; display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid #ECECEC; border-radius: 16px; background: #FFFFFF">
+      <div style="display: flex; gap: 4px; height: 8px">
+        <span style="flex: 3 1 0; border-radius: 999px; background: #F08A5D"></span>
+        <span style="flex: 12 1 0; border-radius: 999px; background: #E0567F"></span>
+        <span style="flex: 7 1 0; border-radius: 999px; background: #A66BD6"></span>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+        <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-family: Montserrat, Inter, sans-serif; font-weight: 900; font-size: 22px; line-height: 1.1">3</span><span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #666666"><span style="width: 8px; height: 8px; border-radius: 999px; background: #F08A5D"></span>Production</span></div>
+        <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-family: Montserrat, Inter, sans-serif; font-weight: 900; font-size: 22px; line-height: 1.1">12</span><span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #666666"><span style="width: 8px; height: 8px; border-radius: 999px; background: #E0567F"></span>Post</span></div>
+        <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-family: Montserrat, Inter, sans-serif; font-weight: 900; font-size: 22px; line-height: 1.1">7</span><span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #666666"><span style="width: 8px; height: 8px; border-radius: 999px; background: #A66BD6"></span>Publishing</span></div>
+      </div>
+    </div>
+
+    <section aria-label="In Production" style="display: flex; flex-direction: column; gap: 8px; padding: 0 16px">
+      <button aria-expanded="true" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: #111111; text-align: left">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg>
+        <span style="width: 10px; height: 10px; border-radius: 999px; background: #F08A5D; box-shadow: 0 0 0 4px #FBE3D7"></span>
+        <span style="font-family: Montserrat, Inter, sans-serif; font-weight: 900; font-size: 20px; letter-spacing: -0.02em">In Production</span>
+        <span style="min-width: 24px; height: 24px; padding: 0 7px; box-sizing: border-box; border-radius: 999px; background: #DCDCDC; font-size: 12px; font-weight: 700; line-height: 24px; text-align: center">3</span>
+      </button>
+
+      <article style="position: relative; display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid #ECECEC; border-radius: 16px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,0.04)">
+        <div style="display: flex; align-items: center; gap: 8px">
+          <span style="height: 22px; padding: 0 7px; border-radius: 6px; background: #F0F0F0; font-size: 12px; font-weight: 700; line-height: 22px; letter-spacing: 0.02em; color: #3A3A3A">JXS-0148</span>
+          <span style="width: 8px; height: 8px; border-radius: 999px; background: #E5484D" aria-label="Unread update" role="img"></span>
+          <span style="flex: 1"></span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C42B2F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="YouTube"><path d="M2.5 7.5a3 3 0 0 1 3-3h13a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-13a3 3 0 0 1-3-3zM10 9l5 3-5 3z"></path></svg>
+        </div>
+        <h3 style="margin: 0; font-size: 16px; font-weight: 600; line-height: 21px"><a href="#project" style="display: block; margin: -12px 0; padding: 12px 0; color: #111111; text-decoration: none">Etsy Shop Audit: $0 to $10k in 90 Days</a></h3>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px">
+          <span style="height: 26px; padding: 0 9px; border-radius: 8px; background: #FBE3D7; color: #8A3A17; font-size: 12px; font-weight: 600; line-height: 26px">Edit: In progress</span>
+          <span style="height: 26px; padding: 0 9px; border-radius: 8px; background: #F0F0F0; color: #3A3A3A; font-size: 12px; font-weight: 600; line-height: 26px">Thumb: Not started</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid #F0F0F0">
+          <span style="width: 28px; height: 28px; border-radius: 999px; background: #111111; color: #FFFFFF; font-size: 12px; font-weight: 700; line-height: 28px; text-align: center">H</span>
+          <span style="flex: 1; min-width: 0; font-size: 13px; color: #555555">Himanshu</span>
+          <span style="display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; color: #3A3A3A">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v18H3zM16 2v4M8 2v4M3 10h18"></path></svg>Due Dec 6
+          </span>
+        </div>
+      </article>
+
+      <article style="position: relative; display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid #ECECEC; border-radius: 16px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,0.04)">
+        <div style="display: flex; align-items: center; gap: 8px">
+          <span style="height: 22px; padding: 0 7px; border-radius: 6px; background: #F0F0F0; font-size: 12px; font-weight: 700; line-height: 22px; letter-spacing: 0.02em; color: #3A3A3A">PH-0091</span>
+          <span style="flex: 1"></span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C42B2F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="YouTube"><path d="M2.5 7.5a3 3 0 0 1 3-3h13a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-13a3 3 0 0 1-3-3zM10 9l5 3-5 3z"></path></svg>
+        </div>
+        <h3 style="margin: 0; font-size: 16px; font-weight: 600; line-height: 21px"><a href="#project" style="display: block; margin: -12px 0; padding: 12px 0; color: #111111; text-decoration: none">DTF vs Sublimation: Which Makes More Money?</a></h3>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px">
+          <span style="height: 26px; padding: 0 9px; border-radius: 8px; background: #FDE8E5; color: #9B1C13; font-size: 12px; font-weight: 600; line-height: 26px">Late · Edit</span>
+          <span style="height: 26px; padding: 0 9px; border-radius: 8px; background: #FFF4D6; color: #6B4A00; font-size: 12px; font-weight: 600; line-height: 26px">Sponsor pending</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid #F0F0F0">
+          <span style="width: 28px; height: 28px; border-radius: 999px; background: #111111; color: #FFFFFF; font-size: 12px; font-weight: 700; line-height: 28px; text-align: center">J</span>
+          <span style="flex: 1; min-width: 0; font-size: 13px; color: #555555">Jerald</span>
+          <span style="display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; color: #9B1C13">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v18H3zM16 2v4M8 2v4M3 10h18"></path></svg>Was due Nov 27
+          </span>
+        </div>
+      </article>
+
+      <article style="position: relative; display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid #ECECEC; border-radius: 16px; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0,0,0,0.04)">
+        <div style="display: flex; align-items: center; gap: 8px">
+          <span style="height: 22px; padding: 0 7px; border-radius: 6px; background: #F0F0F0; font-size: 12px; font-weight: 700; line-height: 22px; letter-spacing: 0.02em; color: #3A3A3A">PH-0093</span>
+          <span style="flex: 1"></span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3A3A3A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Instagram"><rect x="3" y="3" width="18" height="18" rx="5"></rect><circle cx="12" cy="12" r="4"></circle></svg>
+        </div>
+        <h3 style="margin: 0; font-size: 16px; font-weight: 600; line-height: 21px"><a href="#project" style="display: block; margin: -12px 0; padding: 12px 0; color: #111111; text-decoration: none">Unboxing Our New Heat Press Line</a></h3>
+        <div style="display: flex; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid #F0F0F0">
+          <span style="width: 28px; height: 28px; border-radius: 999px; background: #F0F0F0; color: #5F5F5F; font-size: 12px; font-weight: 700; line-height: 28px; text-align: center">+</span>
+          <span style="flex: 1; min-width: 0; font-size: 13px; color: #666666">Unassigned</span>
+          <span style="font-size: 13px; font-weight: 600; color: #666666">No due date</span>
+        </div>
+      </article>
+    </section>
+
+    <section aria-label="Post Production" style="display: flex; flex-direction: column; gap: 8px; padding: 0 16px">
+      <button aria-expanded="false" style="display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 14px; border: 1px solid #ECECEC; border-radius: 16px; background: #FFFFFF; color: #111111; text-align: left">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+        <span style="width: 10px; height: 10px; border-radius: 999px; background: #E0567F"></span>
+        <span style="flex: 1; font-family: Montserrat, Inter, sans-serif; font-weight: 900; font-size: 18px; letter-spacing: -0.02em">Post Production</span>
+        <span style="min-width: 24px; height: 24px; padding: 0 7px; box-sizing: border-box; border-radius: 999px; background: #F0F0F0; font-size: 12px; font-weight: 700; line-height: 24px; text-align: center">12</span>
+      </button>
+      <button aria-expanded="false" style="display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 14px; border: 1px solid #ECECEC; border-radius: 16px; background: #FFFFFF; color: #111111; text-align: left">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg>
+        <span style="width: 10px; height: 10px; border-radius: 999px; background: #A66BD6"></span>
+        <span style="flex: 1; font-family: Montserrat, Inter, sans-serif; font-weight: 900; font-size: 18px; letter-spacing: -0.02em">Publishing</span>
+        <span style="min-width: 24px; height: 24px; padding: 0 7px; box-sizing: border-box; border-radius: 999px; background: #F0F0F0; font-size: 12px; font-weight: 700; line-height: 24px; text-align: center">7</span>
+      </button>
+    </section>
+  </main>
+
+  <button style="position: absolute; right: 16px; bottom: 100px; display: inline-flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 20px 0 16px; border: 0; border-radius: 16px; background: #111111; color: #FFFFFF; font-size: 15px; font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,0.22); z-index: 3">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>New project
+  </button>
+
+  <nav aria-label="Main" style="position: absolute; left: 0; right: 0; bottom: 0; height: 84px; box-sizing: border-box; padding: 6px 8px 28px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: #FFFFFF; border-top: 1px solid #E6E6E6; z-index: 3">
+    <a href="Main.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 48px; text-decoration: none; color: #707070; font-size: 11px; font-weight: 600">
+      <span style="display: flex; align-items: center; justify-content: center; width: 52px; height: 28px; border-radius: 999px; background: transparent"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg></span>Daily
+    </a>
+    <a href="Projects.dc.html" aria-current="page" style="position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 48px; text-decoration: none; color: #111111; font-size: 11px; font-weight: 700">
+      <span style="display: flex; align-items: center; justify-content: center; width: 52px; height: 28px; border-radius: 999px; background: #F0F0F0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2z"></path></svg></span>Projects
+      <span style="position: absolute; top: 0; left: calc(50% + 9px); min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; background: #111111; color: #FFFFFF; box-shadow: 0 0 0 2px #FFFFFF; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center">2</span>
+    </a>
+    <a href="Ideas.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 48px; text-decoration: none; color: #707070; font-size: 11px; font-weight: 600">
+      <span style="display: flex; align-items: center; justify-content: center; width: 52px; height: 28px; border-radius: 999px; background: transparent"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"></path></svg></span>Ideas
+    </a>
+    <a href="Inbox.dc.html" style="position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 48px; text-decoration: none; color: #707070; font-size: 11px; font-weight: 600">
+      <span style="display: flex; align-items: center; justify-content: center; width: 52px; height: 28px; border-radius: 999px; background: transparent"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg></span>Inbox
+      <span style="position: absolute; top: 0; left: calc(50% + 9px); min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; border-radius: 999px; background: #C42B2F; color: #FFFFFF; box-shadow: 0 0 0 2px #FFFFFF; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center">99+</span>
+    </a>
+    <a href="More.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 48px; text-decoration: none; color: #707070; font-size: 11px; font-weight: 600">
+      <span style="display: flex; align-items: center; justify-content: center; width: 52px; height: 28px; border-radius: 999px; background: transparent"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg></span>More
+    </a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

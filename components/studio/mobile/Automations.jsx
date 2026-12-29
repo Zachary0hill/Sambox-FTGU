@@ -6,7 +6,7 @@
 import { useMemo } from 'react';
 import { relTime } from '@/lib/studio/model';
 import { providerById } from '@/lib/integrations/registry';
-import { BUILDER_MODELS } from '@/lib/automations/builder-models';
+import { BUILDER_MODELS, builderModelLabel } from '@/lib/automations/builder-models';
 import { RUN_STATUS, HUB, TEMPLATES } from '@/lib/workflow/copy';
 import { workflowOf, graphFromTemplate, reasonOf } from '@/lib/workflow/graph';
 import { workflowConnections } from '@/lib/workflow/authoring';
@@ -267,7 +267,7 @@ export default function Automations({ V }) {
                 <span className="m-field-label" aria-hidden="true">Automations Agent model</span>
                 <Select label="Automations Agent model" value={autoSet.builderModel || ''} onChange={(v) => A.updateSettings({ automation: { ...autoSet, builderModel: v } }, 'updated the Automations Agent model')}>
                   <option value="">Automatic · Prefer Claude Opus 5.5</option>
-                  {BUILDER_MODELS.map((m) => <option key={m.model} value={m.model} disabled={!connected[m.provider]}>{m.label}{connected[m.provider] ? '' : ' · Connect first'}</option>)}
+                  {BUILDER_MODELS.map((m) => <option key={m.model} value={m.model} disabled={!connected[m.provider]}>{builderModelLabel(m)}{connected[m.provider] ? '' : ' · Connect first'}</option>)}
                 </Select>
                 <span className="m-field-help">When the preferred model is unavailable, the agent tries the other available models, including Gemini Flash-Lite.</span>
               </li>

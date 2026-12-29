@@ -125,12 +125,32 @@ const WS = '20000000-0000-0000-0000-000000000001';
 const SECRET = 'whsec_route';
 const FILE = DOC_EVENT.resource.id, FRAME_PROJECT = DOC_EVENT.project.id, ACCT = DOC_EVENT.account.id;
 const FOLDER = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', STACK = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', OLD = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+// public.frame_status_pairs with no workspace mapping (app.frame_status_map's defaults).
+const DEFAULT_PAIRS = [
+  { signal: 'approved', status: 'approved' }, { signal: 'changes requested', status: 'needs_revision' }, { signal: 'delivered', status: 'approved' },
+  { signal: 'in progress', status: 'editing' }, { signal: 'needs review', status: 'in_review' }, { signal: 'new version', status: 'in_review' },
+];
+// A Status select without "Changes Requested", the shape of
+// https://developer.frame.io/platform/v4/api-reference/metadata-fields/metadata-field-definitions-index
+const STATUS_FIELD_ID = '0b0d5b77-1b2c-4d0d-9a3e-2f1a7c1d0002';
+const OPT = { progress: 'e1000000-0000-4000-8000-000000000001', review: 'e1000000-0000-4000-8000-000000000002', approved: 'd7e4d6c3-2f50-46c6-8ad4-6d8d761d3320', delivered: 'e1000000-0000-4000-8000-000000000004' };
+const STATUS_OPTIONS = [
+  { id: OPT.progress, display_name: 'In Progress' }, { id: OPT.review, display_name: 'Needs Review' },
+  { id: OPT.approved, display_name: 'Approved' }, { id: OPT.delivered, display_name: 'Delivered' },
+];
+const STATUS_DEF = { id: STATUS_FIELD_ID, name: 'Status', field_type: 'select', mutable: true, field_configuration: { options: STATUS_OPTIONS } };
 
-function routeFixture({ links = [{ frame_asset_id: null }], connected = true, secret = { webhookSecret: SECRET, accessToken: 'tok' }, config = {}, outcome = 'updated', rpcError = null, frame = {} } = {}) {
+function routeFixture({ links = [{ frame_asset_id: null }], connected = true, secret = { webhookSecret: SECRET, accessToken: 'tok' }, config = {}, outcome = 'updated', rpcError = null, frame = {}, echo = false } = {}) {
   const calls = { rpc: [], fetch: [], checked: [], after: [], emails: 0, automations: 0 };
   const admin = {
     from: () => { const q = { select: () => q, eq: () => q, then: (ok) => ok({ data: links, error: null }) }; return q; },
-    rpc: async (name, args) => { calls.rpc.push([name, args]); return rpcError ? { error: { message: rpcError } } : { data: { outcome } }; },
+    rpc: async (name, args) => {
+      calls.rpc.push([name, args]);
+      if (rpcError) return { error: { message: rpcError } };
+      if (name === 'frame_push_echo') return { data: echo };
+      if (name === 'claim_frame_pushes') return { data: [] };
+      return { data: { outcome } };
+    },
   };
   const fetchMock = async (url, init = {}) => {
     const path = String(url).replace('https://api.frame.io/v4', '');
@@ -196,6 +216,7 @@ test('route: an upload on a project-level link applies without calling Frame.io,
   assert.equal(f.calls.after.length, 1);
   await f.calls.after[0]();
   assert.deepEqual([f.calls.emails, f.calls.automations], [1, 1]);
+  assert.deepEqual(f.calls.rpc.slice(1), [['claim_frame_pushes', { p_workspace: WS, p_limit: 25 }]], 'and sends the Frame.io status the upload queued');
 });
 
 test('route: a Status change reads the label from Frame.io with the saved token', async () => {
@@ -203,10 +224,25 @@ test('route: a Status change reads the label from Frame.io with the saved token'
   const res = await f.send(event('metadata.value.updated'), { timestamp: String(Math.floor(Date.now() / 1000)) });
   assert.equal(res.status, 200);
   assert.deepEqual(f.calls.fetch, [['GET', '/accounts/' + ACCT + '/files/' + FILE + '/metadata', 'Bearer tok']]);
-  const args = f.calls.rpc[0][1];
+  assert.deepEqual(f.calls.rpc.map((c) => c[0]), ['frame_push_echo', 'apply_frame_event'], 'checked against the board\'s own pushes first');
+  const args = f.calls.rpc[1][1];
   assert.equal(args.p_label, 'Approved');
   assert.match(args.p_event_id, new RegExp('^metadata\\.value\\.updated:' + FILE + ':\\d+:[a-f0-9]{64}$'));
+  assert.deepEqual(f.calls.rpc[0][1], { p_workspace: WS, p_event_id: args.p_event_id, p_frame_project: FRAME_PROJECT, p_resource: FILE, p_file: FILE, p_label: 'Approved' });
   assert.equal(f.calls.after.length, 0, 'nothing changed, nothing to send');
+});
+
+test('route: Frame.io answering the board\'s own Status write leaves the board alone', async () => {
+  const f = routeFixture({ echo: true, frame: { ['/accounts/' + ACCT + '/files/' + FILE + '/metadata']: { body: DOC_METADATA } } });
+  const res = await f.send(event('metadata.value.updated'));
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { ok: true, outcome: 'echo' });
+  assert.deepEqual(f.calls.rpc.map((c) => c[0]), ['frame_push_echo']);
+  assert.equal(f.calls.after.length, 0);
+
+  const failing = routeFixture({ rpcError: 'db down', frame: { ['/accounts/' + ACCT + '/files/' + FILE + '/metadata']: { body: DOC_METADATA } } });
+  assert.equal((await failing.send(event('metadata.value.updated'))).status, 503, 'an echo check that fails is retried by Frame.io');
+  assert.deepEqual(failing.calls.rpc.map((c) => c[0]), ['frame_push_echo']);
 });
 
 test('route: a file in a linked folder is placed by walking up its parents, and a stack by its siblings', async () => {
@@ -287,7 +323,12 @@ test('sync: registers the webhook once and stores the signing secret Frame.io re
   const saved = [], requests = [];
   let hooks = [];
   const admin = {
-    rpc: async (name, args) => { saved.push([name, args]); return { error: null }; },
+    rpc: async (name, args) => {
+      if (name === 'frame_status_pairs') return { data: DEFAULT_PAIRS, error: null };
+      if (name === 'claim_frame_pushes') return { data: [], error: null };
+      saved.push([name, args]);
+      return { error: null };
+    },
     from: () => { const q = { select: () => q, eq: () => q, not: () => q, then: (ok) => ok({ count: 2 }) }; return q; },
   };
   const realFetch = global.fetch, realBase = process.env.APP_BASE_URL;
@@ -296,6 +337,7 @@ test('sync: registers the webhook once and stores the signing secret Frame.io re
     requests.push([method, path, init.body ? JSON.parse(init.body) : null]);
     if (path === '/accounts') return Response.json({ data: [{ id: ACCT, display_name: 'Studio' }] });
     if (path === '/accounts/' + ACCT + '/workspaces') return Response.json({ data: [{ id: FRAME_WS, name: 'Main' }] });
+    if (path === '/accounts/' + ACCT + '/metadata/field_definitions?page_size=100') return Response.json({ data: [STATUS_DEF], links: { next: null } });
     if (path === '/accounts/' + ACCT + '/workspaces/' + FRAME_WS + '/webhooks' && method === 'GET') return Response.json({ data: hooks });
     if (path === '/accounts/' + ACCT + '/workspaces/' + FRAME_WS + '/webhooks' && method === 'POST') {
       hooks = [{ id: 'hook-1', url: JSON.parse(init.body).data.url, active: true }];
@@ -307,11 +349,12 @@ test('sync: registers the webhook once and stores the signing secret Frame.io re
     const provider = loader({ '@/lib/supabase/admin': { supabaseAdmin: () => admin } })('lib/integrations/providers/frame.ts').default;
     process.env.APP_BASE_URL = 'http://localhost:3100';
     assert.match((await provider.sync(WS, { accessToken: 'tok' }, {})).summary, /public https URL/);
-    assert.equal(requests.length, 0, 'no webhook is registered for a local URL');
+    assert.equal(requests.filter((r) => r[0] !== 'GET').length, 0, 'no webhook is registered for a local URL');
 
     process.env.APP_BASE_URL = 'https://board.example';
     const first = await provider.sync(WS, { accessToken: 'tok' }, {});
-    assert.equal(first.summary, 'Real-time review sync on. 2 projects linked to Frame.io.');
+    assert.equal(first.summary, 'Real-time review sync on. 2 projects linked to Frame.io. Board changes write Editing as In Progress, '
+      + 'In Review as Needs Review, Approved as Approved. In Frame.io, add a "Changes Requested" option for Needs Revision.');
     const created = requests.find((r) => r[0] === 'POST');
     assert.deepEqual(created[2], { data: { name: 'Production board status sync', url: 'https://board.example/api/webhooks/frame?ws=' + WS,
       events: ['file.upload.completed', 'file.versioned', 'metadata.value.updated'] } });
@@ -332,6 +375,180 @@ test('connect: a mapping line the database cannot use is refused before anything
   const provider = loader({ '@/lib/supabase/admin': { supabaseAdmin: () => ({}) } })('lib/integrations/providers/frame.ts').default;
   assert.match(await provider.verify({ accessToken: 'tok' }, { statusMap: 'Approved=Done' }), /Check these entries: Approved=Done/);
   assert.match(await provider.verify({}, {}), /client ID and client secret, or an access token/);
+});
+
+// ---------- Board -> Frame.io ----------
+test('push helpers: the Status field, what a label means and which option to write', () => {
+  const { readStatusField, statusOfLabel, pushCandidates, pushOption, statusWriteBody } = utils();
+  const meta = (label, extra = {}) => ({ data: { metadata: [
+    { field_definition_id: '0b0d5b77-1b2c-4d0d-9a3e-2f1a7c1d0001', field_definition_name: 'Notes', field_type: 'text', mutable: true, value: 'x' },
+    { field_definition_id: STATUS_FIELD_ID, field_definition_name: 'Status', field_type: 'select', mutable: true,
+      value: label ? [{ id: OPT.review, display_name: label }] : [], field_options: [...STATUS_OPTIONS, { id: 'not-a-uuid', display_name: 'Bad' }], ...extra },
+  ] } });
+  assert.deepEqual(readStatusField(meta('Needs Review')), { fieldId: STATUS_FIELD_ID, mutable: true, label: 'Needs Review',
+    options: STATUS_OPTIONS.map((o) => ({ id: o.id, label: o.display_name })) });
+  assert.equal(readStatusField(meta('')).label, '');
+  assert.equal(readStatusField(meta('Approved', { mutable: false })).mutable, false);
+  assert.equal(readStatusField(meta('Approved'), 'Review state'), null);
+  assert.equal(readStatusField(DOC_METADATA).options.length, 0, 'no options listed is not an error');
+  for (const bad of [null, {}, { data: { metadata: 'x' } }]) assert.equal(readStatusField(bad), null);
+
+  assert.equal(statusOfLabel(DEFAULT_PAIRS, ' Delivered '), 'approved');
+  assert.equal(statusOfLabel(DEFAULT_PAIRS, 'On Hold'), undefined);
+  assert.equal(statusOfLabel(DEFAULT_PAIRS, ''), undefined);
+  assert.equal(statusOfLabel([{ signal: 'on hold', status: null }], 'On hold'), null, 'a label mapped to Ignore');
+
+  assert.deepEqual(pushCandidates(DEFAULT_PAIRS, 'approved'), ['approved', 'delivered']);
+  assert.deepEqual(pushCandidates(DEFAULT_PAIRS, 'in_review'), ['needs review'], 'an upload is not a label');
+  assert.deepEqual(pushCandidates(DEFAULT_PAIRS, 'assigned'), []);
+  const custom = [{ signal: 'final', status: 'approved' }, { signal: 'client approved', status: 'approved' }];
+  assert.deepEqual(pushCandidates(custom, 'approved'), ['final', 'client approved'], 'a custom mapping writes its first label');
+
+  const opts = STATUS_OPTIONS.map((o) => ({ id: o.id, label: o.display_name }));
+  assert.deepEqual(pushOption(DEFAULT_PAIRS, 'approved', opts), { id: OPT.approved, label: 'Approved' });
+  assert.deepEqual(pushOption(DEFAULT_PAIRS, 'approved', opts.filter((o) => o.label !== 'Approved')), { id: OPT.delivered, label: 'Delivered' });
+  assert.equal(pushOption(DEFAULT_PAIRS, 'needs_revision', opts), null);
+  assert.deepEqual(statusWriteBody(['f1', 'f2'], STATUS_FIELD_ID, OPT.approved),
+    { data: { file_ids: ['f1', 'f2'], values: [{ field_definition_id: STATUS_FIELD_ID, value: [OPT.approved] }] } });
+});
+
+const F1 = 'f1000000-0000-4000-8000-000000000001', F2 = 'f1000000-0000-4000-8000-000000000002', F3 = 'f1000000-0000-4000-8000-000000000003';
+const F4 = 'f1000000-0000-4000-8000-000000000004', F5 = 'f1000000-0000-4000-8000-000000000005';
+const pid = (n) => '30000000-0000-0000-0000-00000000000' + n;
+const claim = (n, edit_status, frame_asset_id, extra = {}) => ({ project_id: pid(n), workspace_id: WS, revision: 1, attempts: 0, edit_status,
+  frame_project_id: FRAME_PROJECT, frame_asset_id, last_file: null, ...extra });
+const fileMeta = (file, label, extra = {}) => ({ data: { file_id: file, metadata: [{ field_definition_id: STATUS_FIELD_ID, field_definition_name: 'Status',
+  field_type: 'select', mutable: true, value: label ? [{ id: OPT.review, display_name: label }] : [], field_options: STATUS_OPTIONS, ...extra }] } });
+
+function pushFixture(rows, frame, { connected = true } = {}) {
+  const calls = { finished: [], checked: [], fetch: [] };
+  const admin = { rpc: async (name, args) => {
+    if (name === 'claim_frame_pushes') { calls.claimed = args; return { data: rows, error: null }; }
+    if (name === 'frame_status_pairs') return { data: DEFAULT_PAIRS, error: null };
+    if (name === 'finish_frame_push') { calls.finished.push(args); return { data: args.p_outcome, error: null }; }
+    throw new Error('unexpected rpc ' + name);
+  } };
+  const { drainFramePushes } = loader({
+    '@/lib/supabase/admin': { supabaseAdmin: () => admin },
+    '@/lib/integrations/secrets': {
+      getIntegration: async () => (connected ? { secret: { accessToken: 'tok' }, config: { webhook: { accountId: ACCT } } } : null),
+      markChecked: async (ws, provider, error) => { calls.checked.push(error); },
+    },
+  })('lib/integrations/providers/frame-push.ts');
+  const run = async (ws = WS) => {
+    const realFetch = global.fetch;
+    global.fetch = async (url, init = {}) => {
+      const path = String(url).replace('https://api.frame.io/v4', ''), method = init.method || 'GET';
+      calls.fetch.push([method, path, init.body ? JSON.parse(init.body) : null]);
+      const res = frame[method + ' ' + path];
+      if (!res) return new Response('{}', { status: 404 });
+      return new Response(res.status === 204 ? null : JSON.stringify(res.body || {}), { status: res.status || 200 });
+    };
+    try { return await drainFramePushes(ws); } finally { global.fetch = realFetch; }
+  };
+  return { run, calls };
+}
+const outcomes = (calls) => Object.fromEntries(calls.finished.map((f) => [f.p_project, [f.p_outcome, f.p_label || f.p_error || null, f.p_file]]));
+
+test('push: board statuses are written to the newest cut, one call per option, and agreeing cuts are left alone', async () => {
+  const A = '/accounts/' + ACCT;
+  const f = pushFixture([
+    claim(1, 'approved', F1), claim(2, 'approved', F2), claim(3, 'approved', F3), claim(4, 'needs_revision', F4),
+    claim(5, 'assigned', F5), claim(6, 'in_review', FOLDER, { last_file: F5 }), claim(7, 'editing', STACK),
+  ], {
+    ['GET ' + A + '/files/' + F1 + '?include=parent']: { body: { data: { id: F1, parent: { id: FOLDER, type: 'folder' } } } },
+    ['GET ' + A + '/files/' + F2 + '?include=parent']: { body: { data: { id: F2, parent: { id: STACK, type: 'version_stack' } } } },
+    ['GET ' + A + '/version_stacks/' + STACK]: { body: { data: { id: STACK, head_version: { id: OLD } } } },
+    ['GET ' + A + '/files/' + F3 + '?include=parent']: { body: { data: { id: F3 } } },
+    ['GET ' + A + '/files/' + F4 + '?include=parent']: { body: { data: { id: F4 } } },
+    ['GET ' + A + '/files/' + F5 + '?include=parent']: { body: { data: { id: F5 } } },
+    ['GET ' + A + '/files/' + F1 + '/metadata']: { body: fileMeta(F1, 'Needs Review') },
+    ['GET ' + A + '/files/' + OLD + '/metadata']: { body: fileMeta(OLD, '') },
+    ['GET ' + A + '/files/' + F3 + '/metadata']: { body: fileMeta(F3, 'Delivered') },
+    ['GET ' + A + '/files/' + F4 + '/metadata']: { body: fileMeta(F4, 'Needs Review') },
+    ['GET ' + A + '/files/' + F5 + '/metadata']: { body: fileMeta(F5, '') },
+    ['PATCH ' + A + '/projects/' + FRAME_PROJECT + '/metadata/values']: { status: 204 },
+  });
+  const out = await f.run();
+  assert.deepEqual(f.calls.claimed, { p_workspace: WS, p_limit: 25 });
+  assert.deepEqual(outcomes(f.calls), {
+    [pid(1)]: ['pushed', 'Approved', F1],
+    [pid(2)]: ['pushed', 'Approved', OLD],
+    [pid(3)]: ['in_sync', null, F3],
+    [pid(4)]: ['no_option', 'Add a "Changes Requested" option to the Frame.io Status field so Needs Revision on the board can be written to Frame.io.', F4],
+    [pid(5)]: ['skipped', null, null],
+    [pid(6)]: ['pushed', 'Needs Review', F5],
+    [pid(7)]: ['pushed', 'In Progress', OLD],
+  });
+  const writes = f.calls.fetch.filter((c) => c[0] === 'PATCH');
+  assert.deepEqual(writes.map((w) => w[2]), [
+    { data: { file_ids: [F1, OLD], values: [{ field_definition_id: STATUS_FIELD_ID, value: [OPT.approved] }] } },
+    { data: { file_ids: [F5], values: [{ field_definition_id: STATUS_FIELD_ID, value: [OPT.review] }] } },
+    { data: { file_ids: [OLD], values: [{ field_definition_id: STATUS_FIELD_ID, value: [OPT.progress] }] } },
+  ], 'cuts that take the same option share one call');
+  assert.ok(f.calls.fetch.some((c) => c[1] === A + '/files/' + FOLDER + '?include=parent'), 'a folder link is checked once, then the newest upload is used');
+  assert.deepEqual(f.calls.checked, ['Add a "Changes Requested" option to the Frame.io Status field so Needs Revision on the board can be written to Frame.io.']);
+  assert.deepEqual(out, { pushed: 4, inSync: 1, waiting: 0, problems: f.calls.checked });
+});
+
+test('push: a rate limit waits a minute, a refused write is kept with its reason, a lost credential stops the run', async () => {
+  const A = '/accounts/' + ACCT;
+  const base = {
+    ['GET ' + A + '/files/' + F1 + '?include=parent']: { body: { data: { id: F1 } } },
+    ['GET ' + A + '/files/' + F1 + '/metadata']: { body: fileMeta(F1, 'Needs Review') },
+  };
+  const limited = pushFixture([claim(1, 'approved', F1)], { ...base, ['PATCH ' + A + '/projects/' + FRAME_PROJECT + '/metadata/values']: { status: 429 } });
+  assert.deepEqual(await limited.run(), { pushed: 0, inSync: 0, waiting: 1, problems: [] });
+  assert.deepEqual([limited.calls.finished[0].p_outcome, limited.calls.finished[0].p_retry_seconds], ['retry', 60]);
+
+  const refused = pushFixture([claim(1, 'approved', F1)], { ...base,
+    ['PATCH ' + A + '/projects/' + FRAME_PROJECT + '/metadata/values']: { status: 422, body: { errors: [{ detail: 'Option is archived' }] } } });
+  await refused.run();
+  assert.deepEqual([refused.calls.finished[0].p_outcome, refused.calls.finished[0].p_error], ['failed', 'Frame.io returned HTTP 422: Option is archived.']);
+  assert.deepEqual(refused.calls.checked, ['Frame.io refused a status write: Frame.io returned HTTP 422: Option is archived.']);
+
+  const locked = pushFixture([claim(1, 'approved', F1)], { ...base, ['GET ' + A + '/files/' + F1 + '/metadata']: { body: fileMeta(F1, 'Needs Review', { mutable: false }) } });
+  await locked.run();
+  assert.equal(locked.calls.finished[0].p_outcome, 'no_field');
+  assert.equal(locked.calls.fetch.filter((c) => c[0] === 'PATCH').length, 0);
+
+  const expired = pushFixture([claim(1, 'approved', F1), claim(2, 'approved', F2)], { ...base, ['GET ' + A + '/files/' + F1 + '/metadata']: { status: 401 } });
+  await expired.run();
+  assert.deepEqual(expired.calls.finished.map((x) => [x.p_outcome, x.p_retry_seconds]), [['retry', 900], ['retry', 900]], 'nothing else is tried with a dead credential');
+  assert.equal(expired.calls.checked.length, 1);
+
+  const gone = pushFixture([claim(1, 'approved', F1)], {}, { connected: false });
+  await gone.run();
+  assert.deepEqual(gone.calls.finished.map((x) => x.p_outcome), ['skipped']);
+  assert.equal(gone.calls.fetch.length, 0);
+});
+
+test('push route: members send their own workspace, the scheduler sends every workspace', async () => {
+  const runs = [];
+  let member = { ctx: { workspace_id: WS, role: 'editor' } };
+  const load = loader({
+    '@/lib/integrations/auth': {
+      getMember: async () => member, isCron: (req) => req.headers.get('authorization') === 'Bearer cron',
+      deny: (error, status) => Response.json({ error }, { status }),
+    },
+    '@/lib/integrations/providers/frame-push': { drainFramePushes: async (ws) => { runs.push(ws); return { pushed: 1, inSync: 0, waiting: 0, problems: ['x'] }; } },
+    '@/lib/operations/worker': { observedWorker: async (job, ws, work) => { runs.push(job); return work(); } },
+    'next/server': { NextResponse: { json: Response.json.bind(Response) } },
+  });
+  const { POST, GET } = load('app/api/integrations/frame/push/route.ts');
+  const req = (method, auth) => new Request('https://board.example/api/integrations/frame/push', { method, headers: auth ? { authorization: auth } : {} });
+  assert.deepEqual(await (await POST(req('POST'))).json(), { pushed: 1, inSync: 0, waiting: 0 }, 'problems stay in Settings');
+  assert.deepEqual(runs, [WS]);
+  runs.length = 0;
+  assert.equal((await GET(req('GET', 'Bearer cron'))).status, 200);
+  assert.deepEqual(runs, ['frame-push', null]);
+  runs.length = 0;
+  assert.equal((await GET(req('GET'))).status, 401);
+  member = { ctx: { workspace_id: WS, role: 'client' } };
+  assert.equal((await POST(req('POST'))).status, 403);
+  member = null;
+  assert.equal((await POST(req('POST'))).status, 401);
+  assert.deepEqual(runs, []);
 });
 
 // ---------- The project drawer ----------

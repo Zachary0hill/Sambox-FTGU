@@ -2,6 +2,7 @@ import { after, NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { getIntegration, markChecked } from '@/lib/integrations/secrets';
 import { accessToken, eventContext, FrameError, type EventContext } from '@/lib/integrations/providers/frame';
+import { drainFramePushes } from '@/lib/integrations/providers/frame-push';
 import { eventKey, isUuid, parseEvent, verifySignature } from '@/lib/integrations/providers/frame-utils';
 import { sendQueuedEmails } from '@/lib/email/notifications';
 import { runAutomations } from '@/lib/automations/run';
@@ -9,7 +10,7 @@ import { baseUrlFor } from '@/lib/email/invite';
 
 // Frame.io V4 webhook: a new upload, version or Status change on a linked project's review moves
 // the board's Edit Status. Registered by Settings > Integrations > Frame.io > Sync as
-// <APP_BASE_URL>/api/webhooks/frame?ws=<workspace>.
+// <APP_BASE_URL>/api/webhooks/frame?ws=<workspace>. Board -> Frame.io is lib/integrations/providers/frame-push.ts.
 // Docs: https://developer.frame.io/platform/v4/docs/guides/webhooks
 // - Every request is checked against the workspace's signing secret (X-Frameio-Signature, five-minute window)
 //   before anything else.
@@ -68,8 +69,22 @@ export async function POST(request: Request) {
     }
   }
 
+  const eventId = eventKey(ev, timestamp || '', ctx.fileId, ctx.label);
+  // Frame.io answering the board's own Status write (lib/integrations/providers/frame-push.ts): recorded, and the board
+  // is left where it is, so a slow echo cannot undo a newer board change.
+  if (ev.type === 'metadata.value.updated' && ctx.label && ctx.fileId) {
+    const echo = await admin.rpc('frame_push_echo', {
+      p_workspace: ws, p_event_id: eventId, p_frame_project: ev.projectId, p_resource: ev.resourceId, p_file: ctx.fileId, p_label: ctx.label,
+    });
+    if (echo.error) {
+      console.warn('frame webhook', echo.error.message);
+      return NextResponse.json({ error: 'Try again.' }, { status: 503 });
+    }
+    if (echo.data === true) return ok({ outcome: 'echo' });
+  }
+
   const res = await admin.rpc('apply_frame_event', {
-    p_workspace: ws, p_event_id: eventKey(ev, timestamp || '', ctx.fileId, ctx.label), p_event_type: ev.type, p_frame_project: ev.projectId,
+    p_workspace: ws, p_event_id: eventId, p_event_type: ev.type, p_frame_project: ev.projectId,
     p_resource: ev.resourceId, p_ids: ctx.ids, p_siblings: ctx.siblings, p_stack: ctx.stack, p_label: ctx.label,
   });
   if (res.error) {
@@ -84,6 +99,8 @@ export async function POST(request: Request) {
     after(async () => {
       await sendQueuedEmails({ workspaceId: ws, baseUrl }).catch((e) => console.warn('frame webhook emails', e));
       await runAutomations({ workspaceId: ws, baseUrl }).catch((e) => console.warn('frame webhook automations', e));
+      // A new cut moved the board to In Review: mark the cut Needs Review in Frame.io too.
+      await drainFramePushes(ws).catch((e) => console.warn('frame webhook push', e));
     });
   }
   return ok({ outcome });
