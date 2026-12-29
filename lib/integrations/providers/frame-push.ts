@@ -7,7 +7,7 @@ import {
   type EditStatus, type StatusPair,
 } from './frame-utils';
 
-// Board -> Frame.io status (supabase/migrations/20261216000200_frame_status_push.sql queues; this sends).
+// Board -> Frame.io status (supabase/migrations/20261216000300_frame_status_push.sql queues; this sends).
 // Docs used:
 // https://developer.frame.io/platform/v4/api-reference/metadata/show (current value, field id and select options)
 // https://developer.frame.io/platform/v4/api-reference/metadata/bulk-update (PATCH .../projects/{id}/metadata/values,

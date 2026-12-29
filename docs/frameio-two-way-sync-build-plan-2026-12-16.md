@@ -44,7 +44,7 @@ connection is **disconnected** (Nov 30 dev-notes audit).
 
 ### Phase 1: one status vocabulary, both directions
 
-**Built 2026-12-16** (not yet deployed): `supabase/migrations/20261216000200_frame_status_push.sql` (queue, trigger, claim/finish, echo check, per-minute schedule), `lib/integrations/providers/frame-push.ts`, `app/api/integrations/frame/push/route.ts`, echo check and post-upload push in `app/api/webhooks/frame/route.ts`, Sync readiness report in `frame.ts`. Tests: `tests/frame-push-db.sql`, `tests/frame-sync.test.cjs`. Before it works, the Frame.io Status field needs the options In Progress, Needs Review, Changes Requested and Approved; Settings > Integrations > Frame.io > Sync lists any that are missing.
+**Built 2026-12-16** (not yet deployed): `supabase/migrations/20261216000300_frame_status_push.sql` (queue, trigger, claim/finish, echo check, per-minute schedule), `lib/integrations/providers/frame-push.ts`, `app/api/integrations/frame/push/route.ts`, echo check and post-upload push in `app/api/webhooks/frame/route.ts`, Sync readiness report in `frame.ts`. Tests: `tests/frame-push-db.sql`, `tests/frame-sync.test.cjs`. Before it works, the Frame.io Status field needs the options In Progress, Needs Review, Changes Requested and Approved; Settings > Integrations > Frame.io > Sync lists any that are missing.
 **Frame.io side (settings, no code):** set the account-level Status field's options to match the board:
 
 | Board Edit Status | Frame.io Status option |

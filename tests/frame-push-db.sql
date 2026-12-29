@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP on
--- Board -> Frame.io status (supabase/migrations/20261216000200_frame_status_push.sql) against the seeded
+-- Board -> Frame.io status (supabase/migrations/20261216000300_frame_status_push.sql) against the seeded
 -- completion-bootstrap database: what queues a push, claims and leases, finishing (including a change made while a
 -- push was in flight), retries, the echo check, clean-up and access.
 begin;
