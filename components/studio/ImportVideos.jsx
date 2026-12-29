@@ -1,14 +1,17 @@
 'use client';
-// app: Projects > Import videos. Paste or upload a list, set the batch once, check the rows, create the projects.
+// app: Projects > Import videos. Paste or upload a list, or drop the video files; set the batch once, check the rows,
+// create the projects. Dropped files then upload to each project's Google Drive folder.
 import { useDeferredValue, useMemo, useRef, useState } from 'react';
 import { IMPORT_ACCEPT, IMPORT_LIMIT, readImportFile } from '../../lib/ideas/import-document';
-import { BATCH_PROBLEMS, VIDEO_LIMIT, VIDEO_TEMPLATE, addDays, blankVideo, countVideos, parseVideos, repeatsOf, titleKey, videoProblem } from '../../lib/ideas/import-videos';
+import { BATCH_PROBLEMS, VIDEO_LIMIT, VIDEO_TEMPLATE, addDays, blankVideo, countVideos, parseVideos, repeatsOf, rowFromClip, titleKey, videoProblem } from '../../lib/ideas/import-videos';
 import DateField from './DateField';
 import { Dialog } from './IdeaHandoffs';
+import { DriveBlocked, DriveProgress, clips, size, useDriveUploads } from './DriveUploads';
+import { isFootage, readDrop } from '../../lib/studio/drive-uploads';
 
 const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
 const QUICK = [[3, 'In 3 days'], [5, 'In 5 days'], [7, 'In 1 week'], [14, 'In 2 weeks']];
-const COLUMNS = [['Title', 'Required'], ['Description', 'Becomes the brief'], ['Type', 'Short, YouTube, Live…'], ['Deadline', '2026-12-15 or 12/15/2026'], ['Client', 'A channel name']];
+const COLUMNS = [['Title', 'Required'], ['Description', 'Becomes the brief'], ['Script', 'Used to write the caption'], ['Type', 'Short, YouTube, Live…'], ['Deadline', '2026-12-15 or 12/15/2026'], ['Client', 'A channel name']];
 const nameIn = (list, id) => { const x = list.find(v => v.id === id); return x ? x.label || x.name : ''; };
 const options = list => list.map(x => <option key={x.id} value={x.id}>{x.label || x.name}</option>);
 const submitKey = e => e.key === 'Enter' && (e.metaKey || e.ctrlKey);
@@ -20,12 +23,58 @@ function Steps({ at }) {
   </ol>;
 }
 
-export default function ImportVideos({ doc, today, weekStart, channels, types, statuses, editors, canAssign, onBoard, close, save }) {
+// After the projects exist: their footage, and an editor for all of them.
+function Imported({ made, assign, canAssign, canAddFootage, editors, close, status }) {
+  const [editor, setEditor] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [over, setOver] = useState('');
+  const uploads = useDriveUploads().filter(g => made.some(m => m.id === g.projectId));
+  const stuck = uploads.filter(g => g.done && g.blocked);
+  const open = made.filter(m => !m.editor).length;
+  const moving = uploads.some(g => !g.done);
+  const give = async () => {
+    setBusy(true); setError('');
+    try { await assign(editor); setEditor(''); } catch (err) { setError(err.message || 'The editor could not be assigned. Try again.'); }
+    setBusy(false);
+  };
+  return <Dialog title="Import videos" close={close} wide>
+    <div className="vid-import">
+      <Steps at={2} />
+      <h3 className="vid-made-h" role="status">{plural(made.length, 'project')} created{status ? ' in ' + status : ''}.</h3>
+      {canAddFootage || (canAssign && open) ? <p>{[canAddFootage && 'Drop footage on each', canAssign && open && 'assign an editor to all'].filter(Boolean).join(', or ').replace(/^a/, 'A')}.</p> : null}
+      {canAssign && open > 0 && <div className="vid-assign">
+        <label>Editor<select aria-label="Editor for all" value={editor} disabled={busy} onChange={e => setEditor(e.target.value)}><option value="">Choose an editor</option>{options(editors)}</select></label>
+        <button type="button" disabled={!editor || busy} onClick={give}>{busy ? 'Assigning…' : 'Assign to ' + (open === made.length ? 'all ' + open : plural(open, 'project') + ' without one')}</button>
+      </div>}
+      {error && <p role="alert">{error}</p>}
+      {stuck.length > 0 && <DriveBlocked groups={stuck} style={{ margin: 0, padding: 14, border: '1px solid var(--border)', borderRadius: 12, color: 'var(--ink)' }} />}
+      <ul className="vid-made">{made.map(m => <li key={m.id} data-over={over === m.id}
+        onDragOver={canAddFootage ? e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(m.id); } } : undefined}
+        onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOver(''); }}
+        onDrop={canAddFootage ? e => { e.preventDefault(); setOver(''); m.drop(e.dataTransfer); } : undefined}>
+        <div className="vid-made-row">
+          <span><strong>{m.title}</strong><span className="vid-hint">{[m.job, m.editor || 'No editor yet'].filter(Boolean).join(' · ')}</span></span>
+          {m.url && <a href={m.url} target="_blank" rel="noopener noreferrer">Open Drive folder</a>}
+          {canAddFootage && <button type="button" aria-label={'Add footage to ' + m.title} onClick={m.pick}>Add footage</button>}
+        </div>
+        {!stuck.some(g => g.projectId === m.id) && <DriveProgress projectId={m.id} />}
+      </li>)}</ul>
+      <footer>
+        <p role="status">{moving ? 'Clips keep uploading after you close this. Keep the tab open until they finish.' : ''}</p>
+        <button type="button" className="vid-go" onClick={close}>Done</button>
+      </footer>
+    </div>
+  </Dialog>;
+}
+
+export default function ImportVideos({ doc, today, weekStart, channels, types, statuses, editors, canAssign, canAddFootage, onBoard, made, assign, close, save }) {
   const [text, setText] = useState(doc.text || '');
   const [filename, setFilename] = useState(doc.filename || '');
   const [rows, setRows] = useState(null);
   const [batch, setBatch] = useState({ channel: '', type: '', due: '', editor: '', status: statuses[0]?.id || '' });
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   // Row edits are lost by going back, so going back asks first once there are any.
@@ -51,12 +100,30 @@ export default function ImportVideos({ doc, today, weekStart, channels, types, s
   const repeats = rows ? repeatsOf(rows) : [];
   const doubles = (rows || []).map((r, i) => r.selected && (repeats[i] >= 0 || !!onBoard[titleKey(r.title)]));
   const doubled = doubles.filter(Boolean).length;
+  const footage = chosen.filter(r => r.clip);
   const allOn = !!rows?.length && chosen.length === rows.length;
 
   const leave = () => {
     if (running.current) return;
     if ((rows || text.trim()) && !window.confirm(unsure ? 'The last import could not be confirmed. Check the board before importing this list again. Close?' : 'Close and discard this import?')) return;
     close();
+  };
+  // A title already on the board, or earlier in this list, starts unchecked, so nothing is added twice by accident.
+  const show = parsed => {
+    const repeat = repeatsOf(parsed);
+    setRows(parsed.map((r, i) => ({ ...r, id: r.id ?? nextId.current++, due: canAssign ? r.due : '', selected: i < (rows?.length || 0) ? r.selected : !onBoard[titleKey(r.title)] && repeat[i] < 0 })));
+  };
+  // Video files: one row each, after any videos already listed.
+  const addClips = files => {
+    const videos = files.filter(isFootage), left = files.length - videos.length;
+    try {
+      const listed = rows ? { rows, batch: {} } : text.trim() ? parseVideos(text, { channels, types }, filename) : { rows: [], batch: {} };
+      if (listed.rows.length + videos.length > VIDEO_LIMIT) throw new Error(`Import up to ${VIDEO_LIMIT} videos at a time.`);
+      show([...listed.rows, ...videos.map(rowFromClip).map(r => (canAddFootage ? r : { ...r, clip: null }))]);
+      if (!rows) setBatch(old => ({ ...old, ...listed.batch, due: canAssign ? listed.batch.due || old.due : '' }));
+      setError(''); setEdited(true);
+      setNotice([!canAddFootage && 'Your access does not include adding footage, so only the file names were used.', left && plural(left, 'other file') + (left === 1 ? ' was' : ' were') + ' left out.'].filter(Boolean).join(' '));
+    } catch (err) { setError(err.message); }
   };
   const load = async file => {
     if (!file) return;
@@ -67,16 +134,30 @@ export default function ImportVideos({ doc, today, weekStart, channels, types, s
       if (version === readVersion.current) { setText(content); setFilename(file.name); }
     } catch (err) { if (version === readVersion.current) setError(err.message); }
   };
-  const read = event => { const file = event.target.files?.[0]; event.target.value = ''; load(file); };
-  const drop = event => { event.preventDefault(); setDragging(false); load(event.dataTransfer.files?.[0]); };
+  const take = files => {
+    if (files.some(isFootage)) addClips(files);
+    else if (!rows) load(files[0]);
+    else if (files.length) setError('Drop video files here. To use a list instead, go back.');
+  };
+  const read = event => { const files = Array.from(event.target.files || []); event.target.value = ''; take(files); };
+  const drop = async event => {
+    event.preventDefault(); setDragging(false);
+    if (locked) return;
+    const version = ++readVersion.current;
+    const { footage: videos, other } = await readDrop(event.dataTransfer);
+    if (version === readVersion.current) take([...videos, ...other]);
+  };
+  const dropZone = {
+    'data-dragging': dragging, onDrop: drop,
+    onDragOver: e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); if (!locked) setDragging(true); } },
+    onDragLeave: e => { if (!e.currentTarget.contains(e.relatedTarget)) setDragging(false); },
+  };
   const clearFile = () => { readVersion.current++; setText(''); setFilename(''); setError(''); };
   const review = () => {
     if (!text.trim()) return;
     try {
       const parsed = parseVideos(text, { channels, types }, filename);
-      const repeat = repeatsOf(parsed.rows);
-      // A title already on the board, or earlier in this list, starts unchecked, so nothing is added twice by accident.
-      setRows(parsed.rows.map((r, i) => ({ ...r, id: nextId.current++, due: canAssign ? r.due : '', selected: !onBoard[titleKey(r.title)] && repeat[i] < 0 })));
+      show(parsed.rows); setNotice('');
       setBatch(old => ({ ...old, ...parsed.batch, due: canAssign ? parsed.batch.due || old.due : '' }));
       setError(''); setEdited(false);
     } catch (err) { setError(err.message); }
@@ -102,7 +183,7 @@ export default function ImportVideos({ doc, today, weekStart, channels, types, s
     event.preventDefault();
     if (running.current || !chosen.length || problems || !batch.status) return;
     running.current = true; setBusy(true); setError('');
-    try { await save(chosen, batch); }
+    try { await save(chosen, batch); running.current = false; setBusy(false); }
     catch (err) {
       // A database answer (it has a code) means nothing was created. Anything else may have gone through.
       setUnsure(!err.code);
@@ -115,10 +196,9 @@ export default function ImportVideos({ doc, today, weekStart, channels, types, s
     : preview.error ? <p className="vid-count" data-warn="true">{preview.error}</p>
       : <p className="vid-count" data-ok="true">{plural(preview.count, 'video')} found{preview.count > 1 ? ', one project each' : ''}.</p>;
 
+  if (made) return <Imported {...{ made, assign, canAssign, canAddFootage, editors, close, status: doc.status }} />;
   return <Dialog title="Import videos" close={leave} busy={busy} wide>
-    {!rows ? <div className="vid-import" data-dragging={dragging}
-      onDragOver={e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragging(true); } }}
-      onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget)) setDragging(false); }} onDrop={drop}>
+    {!rows ? <div className="vid-import" {...dropZone}>
       <Steps at={0} />
       <p>For videos that are already filmed. They go straight to the project board, without the Ideas approval steps.</p>
       {error && <p role="alert">{error}</p>}
@@ -129,9 +209,9 @@ export default function ImportVideos({ doc, today, weekStart, channels, types, s
         <div aria-live="polite">{counted}</div>
       </div>
       <label className="vid-drop">
-        <input type="file" className="vid-file" aria-label="Or upload a list" accept={IMPORT_ACCEPT} onChange={read} />
+        <input type="file" className="vid-file" aria-label="Or add a list or video files" multiple accept={IMPORT_ACCEPT + ',video/*'} onChange={read} />
         <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 15V4m0 0-4 4m4-4 4 4" /><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" /></svg>
-        <span><strong>{dragging ? 'Drop the file to read it' : 'Or upload a list'}</strong><span className="vid-hint">Drag a CSV, Markdown, text or JSON file here, or click to choose one.</span></span>
+        <span><strong>{dragging ? 'Drop to add' : 'Or drop your video files, or a list'}</strong><span className="vid-hint">Each video file becomes one project and uploads to its Google Drive folder. A list can be CSV, Markdown, text or JSON.</span></span>
       </label>
       {filename && <div className="vid-chip"><span>{filename}</span><button type="button" aria-label={'Remove ' + filename} onClick={clearFile}>Remove</button></div>}
       <section className="vid-guide" aria-labelledby="vid-guide-h">
@@ -143,12 +223,13 @@ export default function ImportVideos({ doc, today, weekStart, channels, types, s
         <p className="vid-hint vid-keys"><kbd>{mod()}</kbd> <kbd>Enter</kbd> to review</p>
         <button type="button" className="vid-go" disabled={!text.trim() || !!preview.error} onClick={review}>Review videos</button>
       </footer>
-    </div> : <form className="vid-import" onSubmit={submit}
+    </div> : <form className="vid-import" {...dropZone} onSubmit={submit}
       onKeyDown={e => {
         if (submitKey(e)) { e.preventDefault(); if (!locked || unsure) e.currentTarget.requestSubmit(); }
         else if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault(); /* Enter in a title must not create the batch. */
       }}>
       <Steps at={1} />
+      {notice && <p role="status">{notice}</p>}
       <fieldset className="vid-batch" disabled={locked}>
         <legend>For every video</legend>
         <label>Channel<select aria-label="Channel" value={batch.channel} onChange={e => pick({ channel: e.target.value })}><option value="">Choose a channel</option>{options(channels)}</select></label>
@@ -184,17 +265,23 @@ export default function ImportVideos({ doc, today, weekStart, channels, types, s
               {problem && !BATCH_PROBLEMS.includes(problem) && <span className="vid-problem">{problem}</span>}
               {job && <span className="vid-dupe">Already on the board as {job}.{row.selected ? ' This adds a second project.' : ' Check it to add it again.'}</span>}
               {again >= 0 && <span className="vid-dupe">Same title as video {again + 1} in this list.{row.selected ? ' Both will be added.' : ' Check it to add both.'}</span>}
+              {row.clip && <span className="vid-clip">{row.clip.name} · {size(row.clip.size)}</span>}
               {row.notes.map(note => <span key={note}>{note}</span>)}
-              <details open={!!row.channelHint && !row.channel}><summary>{row.channel ? nameIn(channels, row.channel) + ' · ' : ''}{row.brief ? 'Description: ' + row.brief.replace(/\s+/g, ' ').slice(0, 90) + (row.brief.length > 90 ? '…' : '') : 'Add a description'}</summary><div>
+              <details open={!!row.channelHint && !row.channel}><summary>{row.channel ? nameIn(channels, row.channel) + ' · ' : ''}{row.brief ? 'Description: ' + row.brief.replace(/\s+/g, ' ').slice(0, 90) + (row.brief.length > 90 ? '…' : '') + (row.script ? ' · Script added' : '') : row.script ? 'Script added' : 'Add a description or script'}</summary><div>
                 <label>Description<textarea aria-label={`Description ${i + 1}`} rows={4} value={row.brief} maxLength={100000} onChange={e => update(i, { brief: e.target.value })} /></label>
+                <label>Script (optional)<textarea aria-label={`Script ${i + 1}`} rows={4} value={row.script} maxLength={100000} placeholder="What is said in the video. Captions are written from it." onChange={e => update(i, { script: e.target.value })} /></label>
                 <label>Channel<select aria-label={`Channel ${i + 1}`} value={row.channel} onChange={e => update(i, { channel: e.target.value, channelHint: '' })}><option value="">{nameIn(channels, batch.channel) || 'Channel from above'}</option>{options(channels.filter(c => c.id !== batch.channel || c.id === row.channel))}</select></label>
               </div></details>
             </div>
           </div>;
         })}
-        <button type="button" className="vid-add" disabled={rows.length >= VIDEO_LIMIT} onClick={add}>+ Add a video</button>
+        <div className="vid-adds">
+          <button type="button" className="vid-add" disabled={rows.length >= VIDEO_LIMIT} onClick={add}>+ Add a video</button>
+          <label className="vid-add vid-add-files"><input type="file" className="vid-file" aria-label="Add video files" multiple accept="video/*" disabled={rows.length >= VIDEO_LIMIT} onChange={read} />+ Add video files</label>
+        </div>
       </fieldset>
       {error && <p role="alert">{error}</p>}
+      {footage.length > 0 && <p className="vid-hint">{clips(footage.length)} ({size(footage.reduce((n, r) => n + r.clip.size, 0))}) will upload to Google Drive after the projects are created. Keep the tab open until they finish.</p>}
       <footer>
         {!unsure && <button type="button" disabled={busy} onClick={back}>Back</button>}
         <p role="status">{missing || (problems ? `${plural(problems, 'video')} ${problems === 1 ? 'needs' : 'need'} a change first.` : `${chosen.length} of ${plural(rows.length, 'video')} selected${chosen.length && batch.status ? ', going to ' + nameIn(statuses, batch.status) : ''}.`)}</p>

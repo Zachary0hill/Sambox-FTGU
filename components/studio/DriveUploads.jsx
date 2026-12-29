@@ -7,8 +7,8 @@ import { subscribeDrive, getDriveUploads, getServerDriveUploads, cancelDrive, re
 
 export const useDriveUploads = () => useSyncExternalStore(subscribeDrive, getDriveUploads, getServerDriveUploads);
 const percent = (loaded, bytes) => (bytes ? Math.min(100, Math.floor(loaded / bytes * 100)) : 0);
-const clips = (n) => n + (n === 1 ? ' clip' : ' clips');
-const size = (n) => (n >= 1024 ** 3 ? (n / 1024 ** 3).toFixed(1) + ' GB' : Math.max(1, Math.round(n / 1024 ** 2)) + ' MB');
+export const clips = (n) => n + (n === 1 ? ' clip' : ' clips');
+export const size = (n) => (n >= 1024 ** 3 ? (n / 1024 ** 3).toFixed(1) + ' GB' : Math.max(1, Math.round(n / 1024 ** 2)) + ' MB');
 
 function headline(g) {
   if (!g.done) return g.waiting ? 'Connection lost. Waiting to carry on…' : g.saved + ' of ' + clips(g.total) + ' saved to Drive';
@@ -39,6 +39,21 @@ export function DriveProgress({ projectId, card }) {
 
 // The tray has its own light colours, outside the studio theme.
 export const TRAY_BUTTON = { minHeight: 44, padding: '0 12px', border: '1px solid #ccc', borderRadius: 8, background: '#fff', color: '#111', font: 'inherit', fontSize: 12, fontWeight: 600, cursor: 'pointer' };
+// Drive refused several projects for the same reason, as after an import: say it once, with one set of buttons.
+export function DriveBlocked({ groups, style }) {
+  const n = groups.reduce((m, g) => m + g.failed, 0);
+  const all = (run) => () => groups.forEach((g) => run(g.key));
+  const button = { ...TRAY_BUTTON, marginTop: 6, marginRight: 8 };
+  return <div role="alert" style={{ marginTop: 12, fontSize: 12, ...style }}>
+    <strong style={{ display: 'block', fontSize: 13 }}>{clips(n)} did not upload</strong>{groups[0].blocked.message}
+    <div>
+      <button type="button" onClick={all(retryDrive)} style={button}>Retry all</button>
+      {groups.every((g) => g.canUseFiles) ? <button type="button" onClick={all(saveToFilesInstead)} style={button}>Save to Files instead</button> : null}
+      <button type="button" onClick={all(clearDrive)} style={button}>Dismiss</button>
+    </div>
+  </div>;
+}
+
 // One project's clips in the File uploads tray: what is moving and what needs a hand. Waiting clips are only counted.
 export function DriveTray({ g }) {
   const shown = g.items.filter((i) => i.status === 'uploading' || (i.status === 'failed' && !g.blocked));
