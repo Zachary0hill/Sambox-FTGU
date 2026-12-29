@@ -25,6 +25,7 @@ import { AddColumnStep2, QuickAdd } from './AddColumn';
 import RecordDialog from './RecordDialog';
 import BufferDraftQueue, { DraftReadiness } from './BufferDraftQueue';
 import ProjectModal from './ProjectModal';
+import { DriveProgress } from './DriveUploads';
 import InlineAdd from './InlineAdd';
 import { PickBox } from './Prims';
 import SyncPicker from './SyncPicker';
@@ -4726,7 +4727,8 @@ export default function StudioView({ V }) {
                                 <>
                                   {(g.cards || []).map((k, k__i) => (
                                     <Fragment key={k__i}>
-                                      <article className="fb-card fb-pcard" data-sel={k.sel ? "true" : undefined} style={css(k.cardStyle)} onKeyDown={k.onKey} draggable={k.draggable ? "true" : undefined} onDragStart={k.onDragStart} onDragEnd={k.onDragEnd}>
+                                      <article className="fb-card fb-pcard" data-sel={k.sel ? "true" : undefined} style={css(k.cardStyle)} onKeyDown={k.onKey} draggable={k.draggable ? "true" : undefined} onDragStart={k.onDragStart} onDragEnd={k.onDragEnd} onDragOver={k.footage?.onDragOver} onDragLeave={k.footage?.onDragLeave} onDrop={k.footage?.onDrop}>
+                                        {k.footage?.over ? <div aria-hidden="true" style={css("position: absolute; inset: 4px; z-index: 5; display: flex; align-items: center; justify-content: center; padding: 8px; border: 2px dashed var(--ink); border-radius: 9px; background: color-mix(in srgb, var(--surface) 90%, transparent); font-size: 13px; font-weight: 700; text-align: center; color: var(--ink); pointer-events: none")}>Drop footage for Google Drive</div> : null}
                                         {/* app: project card, styled after ZZMEDIA-DASHBOARD's Projects/Card/Project Card story */}
                                         {k.hasMenu ? (
                                           <button type="button" className="fb-more fb-ni" aria-label={k.menuLabel} aria-haspopup="menu" aria-expanded={k.menuOpen ? "true" : "false"} onClick={k.toggleMenu} style={css(k.moreStyle)}>
@@ -4817,6 +4819,7 @@ export default function StudioView({ V }) {
                                             </div>
                                           ) : null}
                                         </div>
+                                        {k.footage ? <DriveProgress card projectId={k.footage.id} /> : null}
                                       </article>
                                     </Fragment>
                                   ))}

@@ -54,6 +54,7 @@ jobs:
           psql -X -f tests/import-projects-db.sql
           psql -X -f tests/frame-sync-db.sql
           psql -X -f tests/frame-push-db.sql
+          psql -X -f tests/drive-folders-db.sql
       - name: Build dashboard
         env:
           NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321

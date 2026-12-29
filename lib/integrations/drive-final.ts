@@ -2,7 +2,7 @@ import 'server-only';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { getIntegration } from './secrets';
 import { googleAccessToken, googleApiError } from './providers/google-oauth';
-import { driveFinalPath, driveRefsFromFields, hasFrameLink, isDriveImport, isDriveVideo, isFinalFolder, pickDriveFinal, type DriveFile, type DriveRef } from './drive-link';
+import { driveFinalPath, driveRefsFromFields, finalPlace, hasFrameLink, isAppFinalFolder, isDriveImport, isDriveVideo, isFinalFolder, pickDriveFinal, type DriveFile, type DriveRef } from './drive-link';
 
 // Finals that live in a project's Google Drive folder (the Files & media column). Buffer has to download the video
 // itself, so the newest Final in the folder is copied into project storage as a Final file and chosen for Buffer
@@ -11,7 +11,7 @@ import { driveFinalPath, driveRefsFromFields, hasFrameLink, isDriveImport, isDri
 export class DriveFinalError extends Error {}
 
 const API = 'https://www.googleapis.com/drive/v3/files';
-const FIELDS = 'id,name,mimeType,size,modifiedTime,md5Checksum';
+const FIELDS = 'id,name,mimeType,size,modifiedTime,md5Checksum,appProperties';
 const MAX_BYTES = 1024 * 1024 * 1024;
 const gb = (n: number) => (n / 1024 ** 3).toFixed(1) + ' GB';
 
@@ -35,33 +35,42 @@ async function listFolder(token: string, id: string): Promise<DriveFile[]> {
   return Array.isArray(body?.files) ? body.files : [];
 }
 
-// The project's Drive links from its Files & media columns, and whether it is also linked to Frame.io.
-export async function projectDriveRefs(projectId: string, workspaceId: string): Promise<{ refs: DriveRef[]; frame: boolean }> {
+// The project's Drive links: the folder this app made for it, then its Files & media columns. A link to another
+// project's own folder is left out. Also whether the project is linked to Frame.io.
+export async function projectDriveRefs(projectId: string, workspaceId: string): Promise<{ refs: DriveRef[]; frame: boolean; ours: string | null }> {
   const admin = supabaseAdmin();
   const [project, fields] = await Promise.all([
-    admin.from('projects').select('frame_project_id, frame_asset_id').eq('id', projectId).eq('workspace_id', workspaceId).single(),
+    admin.from('projects').select('frame_project_id, frame_asset_id, drive_folder_id').eq('id', projectId).eq('workspace_id', workspaceId).single(),
     admin.from('custom_fields').select('id, sort').eq('workspace_id', workspaceId).eq('type', 'files').order('sort'),
   ]);
   if (project.error) throw new Error(project.error.message);
   if (fields.error) throw new Error(fields.error.message);
   const linked = !!(project.data.frame_project_id || project.data.frame_asset_id);
-  if (!fields.data.length) return { refs: [], frame: linked };
+  const ours: string | null = project.data.drive_folder_id || null;
+  const own: DriveRef[] = ours ? [{ kind: 'folder', id: ours }] : [];
+  if (!fields.data.length) return { refs: own, frame: linked, ours };
   const values = await admin.from('project_field_values').select('field_id, value').eq('project_id', projectId).in('field_id', fields.data.map((f) => f.id));
   if (values.error) throw new Error(values.error.message);
   const order = fields.data.map((f) => f.id);
   const links = values.data.slice().sort((a, b) => order.indexOf(a.field_id) - order.indexOf(b.field_id)).map((v) => v.value);
-  return { refs: driveRefsFromFields(links), frame: linked || hasFrameLink(links) };
+  const refs = driveRefsFromFields(links).filter((ref) => ref.id !== ours);
+  const others = refs.length ? await admin.from('projects').select('drive_folder_id').eq('workspace_id', workspaceId).in('drive_folder_id', refs.map((ref) => ref.id)) : { data: [], error: null };
+  if (others.error) throw new Error(others.error.message);
+  const taken = new Set((others.data || []).map((p) => p.drive_folder_id));
+  return { refs: own.concat(refs.filter((ref) => !taken.has(ref.id))), frame: linked || hasFrameLink(links), ours };
 }
 
-// The Final in one Drive link: the linked video, or the newest Final in the folder or a Final / Export subfolder.
-async function finalIn(token: string, ref: DriveRef): Promise<DriveFile | null> {
+// The Final in one Drive link: the linked video, or the newest Final in the places finalPlace allows.
+async function finalIn(token: string, ref: DriveRef, ours: string | null): Promise<DriveFile | null> {
   if (ref.kind === 'file') {
     const file = await driveJson(token, '/' + ref.id, { fields: FIELDS }) as DriveFile;
-    return isDriveVideo(file) ? file : null;
+    return isDriveVideo(file) && file.appProperties?.ssRole !== 'clip' ? file : null;
   }
+  const place = finalPlace(await driveJson(token, '/' + ref.id, { fields: 'id,name,mimeType,appProperties' }) as DriveFile, ours);
+  if (place === 'nowhere') return null;
   const files = await listFolder(token, ref.id);
-  let file = pickDriveFinal(files);
-  for (const sub of files.filter(isFinalFolder)) {
+  let file = place === 'itself' ? pickDriveFinal(files) : null;
+  for (const sub of files.filter(place === 'itself' ? isFinalFolder : isAppFinalFolder)) {
     if (file) break;
     file = pickDriveFinal(await listFolder(token, sub.id));
   }
@@ -70,17 +79,18 @@ async function finalIn(token: string, ref: DriveRef): Promise<DriveFile | null> 
 
 // The project's Final in Drive: the first of its Drive links, in column order, that holds one.
 export async function findDriveFinal(projectId: string, workspaceId: string): Promise<Found> {
-  const { refs, frame } = await projectDriveRefs(projectId, workspaceId);
+  const { refs, frame, ours } = await projectDriveRefs(projectId, workspaceId);
   if (!refs.length && frame) throw new DriveFinalError('This project has a Frame.io link but no Google Drive folder, and Buffer cannot take its video from Frame.io. Put the Final in the project’s Drive folder and add the folder link to Files & media, or upload the Final under Files.');
   if (!refs.length) throw new DriveFinalError('Add the project’s Drive folder link to Files & media, or upload the Final under Files.');
   const conn = await getIntegration(workspaceId, 'drive');
   if (!conn) throw new DriveFinalError('Connect Google Drive under Workspace Settings → Integrations so the Final can be copied from the project’s Drive folder.');
   const { token } = await googleAccessToken(conn.secret);
   for (const ref of refs) {
-    const file = await finalIn(token, ref);
+    // The app's folder may have been deleted in Drive; the project's other links still count.
+    const file = await finalIn(token, ref, ours).catch((e) => { if (e instanceof DriveFinalError && ref.id === ours && refs.length > 1) return null; throw e; });
     if (file) return { file, token };
   }
-  throw new DriveFinalError('The project’s Drive ' + (refs.length === 1 ? 'folder has' : 'folders have') + ' no Final video yet. ' + (frame ? 'The Frame.io link cannot be used for Buffer, so export the Final into Drive too' : 'Export the Final into it') + ' (MP4, MOV, M4V or WebM).');
+  throw new DriveFinalError('The project’s Drive ' + (refs.length === 1 ? 'folder has' : 'folders have') + ' no Final video yet. ' + (frame ? 'The Frame.io link cannot be used for Buffer, so export the Final into ' + (ours ? 'the Final folder in Drive' : 'Drive') + ' too' : ours ? 'Export it into the Final folder; clips in Footage are never used' : 'Export the Final into it') + ' (MP4, MOV, M4V or WebM).');
 }
 
 async function copyToStorage(token: string, file: DriveFile, path: string) {

@@ -1,8 +1,10 @@
 // Pure helpers for Finals kept in Google Drive: which link a project points at, and which file in it is the Final.
 // lib/integrations/drive-final.ts does the Drive and storage calls.
 
-export type DriveFile = { id: string; name: string; mimeType: string; size?: string; modifiedTime?: string; md5Checksum?: string };
+export type DriveFile = { id: string; name: string; mimeType: string; size?: string; modifiedTime?: string; md5Checksum?: string; appProperties?: Record<string, string> };
 export type DriveRef = { kind: 'folder' | 'file'; id: string };
+// What a folder or file made by this app is for, kept in its hidden Drive properties (lib/integrations/drive-folders.ts).
+export type DriveRole = 'root' | 'client' | 'project' | 'footage' | 'final' | 'broll' | 'clip';
 
 const DRIVE_HOSTS = new Set(['drive.google.com', 'docs.google.com']);
 const ID = /^[\w-]{10,}$/;
@@ -57,6 +59,18 @@ export function pickDriveFinal(files: DriveFile[]): DriveFile | null {
 // Subfolders worth looking in when the linked folder holds no video directly.
 export const isFinalFolder = (f: DriveFile) => f.mimeType === 'application/vnd.google-apps.folder' && /final|export|deliver|master/i.test(f.name);
 
+// Where to look for the Final in a linked folder. 'itself' is a folder people made: its own videos, then its Final or
+// Export subfolders. In a project folder this app made, only Final counts, because Footage holds raw clips such as
+// IMG_0412.MOV. Footage, shared B-roll and client folders never hold a project's Final. `ours` is the folder id saved on
+// the project, which still counts if Drive is reconnected through another Google client and the properties are hidden.
+export function finalPlace(folder: DriveFile, ours: string | null): 'itself' | 'final only' | 'nowhere' {
+  const role = folder.appProperties?.ssRole;
+  if (folder.id === ours || role === 'project') return 'final only';
+  if (role === 'final') return 'itself';
+  return role || /^(footage|shared b-roll)$/i.test(folder.name.trim()) ? 'nowhere' : 'itself';
+}
+export const isAppFinalFolder = (f: DriveFile) => f.mimeType === 'application/vnd.google-apps.folder' && (f.appProperties?.ssRole === 'final' || (!f.appProperties?.ssRole && /^finals?$/i.test(f.name.trim())));
+
 // One stored copy per Drive file revision, so a re-import of an unchanged file reuses the asset.
 export function driveFinalPath(workspaceId: string, projectId: string, f: DriveFile): string {
   const rev = (f.md5Checksum || String(Date.parse(f.modifiedTime || '') || 0)).slice(0, 16);
@@ -64,3 +78,7 @@ export function driveFinalPath(workspaceId: string, projectId: string, f: DriveF
   return workspaceId + '/' + projectId + '/final/drive-' + f.id + '-' + rev + '-' + (VIDEO_EXT.test(safe) ? safe : safe + '.mp4');
 }
 export const isDriveImport = (storagePath: string | null | undefined) => !!storagePath && /\/final\/drive-/.test(storagePath);
+
+// "JXS-S2612-01 Close-up zip": the board's number and title, without characters that break synced folders.
+export const driveFolderName = (...parts: string[]) => parts.join(' ').replace(/[\u0000-\u001f\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120).trim();
+export const driveFolderUrl = (id: string) => 'https://drive.google.com/drive/folders/' + id;

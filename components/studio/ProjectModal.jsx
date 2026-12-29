@@ -9,6 +9,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { css } from '@/lib/studio/css';
 import SocialIcon, { TextLogo } from './SocialIcon';
+import { DriveProgress } from './DriveUploads';
 
 const ICON = {
   status: 'M22 11.1V12a10 10 0 1 1-5.9-9.1M22 4 12 14l-3-3',
@@ -588,6 +589,23 @@ function Files({ V, CellPop }) {
         <Section icon={ICON.link} title="Delivered work">
           <div style={css(CARD + ' padding: 4px 8px;')}>
             <DetailRow f={Object.assign({}, dr.deliver, { label: 'Link', emptyText: dr.deliver.can ? 'Add the link you hand to the client' : 'No link yet' })} V={V} CellPop={CellPop} />
+          </div>
+        </Section>
+      ) : null}
+      {/* app: footage in the project's Google Drive folder. Clips dropped anywhere on the window land here too */}
+      {dr.footage.show ? (
+        <Section icon="M23 7l-7 5 7 5zM3 5h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" title="Footage in Google Drive">
+          <div style={css(CARD + ' display: flex; flex-direction: column; gap: 10px;')}>
+            <div style={css('display: flex; flex-wrap: wrap; align-items: center; gap: 8px')}>
+              {dr.footage.canAdd ? <button type="button" onClick={dr.footage.add} style={css(QUICK_P + ' min-height: 36px;')}><I d="M12 5v14M5 12h14" size={12} />Add footage</button> : null}
+              {dr.footage.canAdd ? <button type="button" onClick={dr.footage.addBroll} title={'Goes in the client’s Shared B-roll folder for ' + dr.footage.brollDay} style={css(QUICK + ' min-height: 36px;')}><I d="M12 5v14M5 12h14" size={12} />Add shared B-roll</button> : null}
+              {dr.footage.url ? <a href={dr.footage.url} target="_blank" rel="noopener noreferrer" style={css(QUICK + ' min-height: 36px; box-sizing: border-box; text-decoration: none;')}>Open Drive folder<I d="M7 17 17 7M8 7h9v9" size={12} /></a> : null}
+            </div>
+            <DriveProgress projectId={dr.footage.id} />
+            <p style={css('margin: 0; font-size: 12px; line-height: 1.5; color: var(--muted)')}>
+              {dr.footage.url ? 'Clips go in the Footage folder. Put the finished video in the Final folder; Buffer drafts only use that one.' : 'Drop clips on this window or the project’s card. The first one makes a numbered Drive folder with Footage and Final inside.'}
+              {dr.footage.canAdd ? ' Keep this tab open while clips upload. They use the connected Google Drive’s storage.' : ''}
+            </p>
           </div>
         </Section>
       ) : null}
