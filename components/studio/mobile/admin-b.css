@@ -46,7 +46,6 @@
 .m-wn-card li { font-size: 14px; line-height: 1.5; color: var(--ink-2); overflow-wrap: anywhere; }
 
 /* ---------- Workspace Settings ---------- */
-.m-ws-save { min-width: 84px; }
 .m-ws-days { display: flex; align-items: center; gap: 10px; font-size: 15px; color: var(--ink-2b); }
 .m-ws-days .m-input { width: 90px; flex: none; }
 .m-ws-n { flex: none; width: 20px; font-size: 12px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -102,6 +101,11 @@
   [data-dev-notes] .m-dn-btn[data-fill] { border: 0; background: var(--inv); color: var(--inv-ink); }
   [data-dev-notes] .m-dn-btn[data-danger] { color: var(--red-ink); }
   [data-dev-notes] .m-dn-btn svg { width: 16px !important; height: 16px !important; }
+  /* Header action: drawn 36px with a 10px radius, 44px tap area through ::after. */
+  [data-dev-notes] .m-dn-hd .m-dn-btn { position: relative; min-height: 36px; height: 36px; padding: 0 10px; border-radius: 10px; }
+  [data-dev-notes] .m-dn-hd .m-dn-btn::after { content: ''; position: absolute; inset: -4px 0; }
+  [data-dev-notes] button:active:not(:disabled) { opacity: 0.72; }
+  [data-dev-notes] :is(a, button, select, textarea, input) { -webkit-tap-highlight-color: transparent; }
 
   /* Toolbar: status and view */
   [data-dev-notes] .m-dn-tb { display: flex !important; flex: none; gap: 8px; padding: 8px 16px 10px; background: var(--surface); border-bottom: 1px solid var(--border); }

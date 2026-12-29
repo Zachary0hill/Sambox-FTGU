@@ -1,4 +1,5 @@
-/* Phone layout (below 768px). Built from handoff/santosstudios-mobile-handoff-2026-12-14.
+/* Phone layout (below 768px). Built from handoff/santosstudios-mobile-handoff-2026-12-14, updated to
+   handoff/santosstudios-mobile-handoff-2026-12-16 (tab pill, badge ring, compact header actions, no scrollbar).
    Colors come from the board's theme tokens on [data-studio-root] (lib/studio/vals.js, TK). The --m-* tokens below
    cover the design values that have no board token. */
 .m-app, .m-layer {
@@ -30,35 +31,60 @@
 .m-app a, .m-layer a { color: inherit; text-decoration: none; }
 .m-app button, .m-layer button { cursor: pointer; letter-spacing: normal; }
 .m-app h1, .m-app h2, .m-app h3, .m-app p, .m-layer h2, .m-layer p { margin: 0; }
+.m-app, .m-layer { text-wrap: pretty; }
+.m-app :is(a, button, select, input, textarea), .m-layer :is(a, button, select, input, textarea) { -webkit-tap-highlight-color: transparent; }
+/* Press feedback: no transition. Disabled controls keep their own opacity; the scrim has its own fade. */
+.m-app button:active:not(:disabled), .m-layer button:active:not(:disabled):not(.m-scrim), .m-tabbar-fixed a:active { opacity: 0.72; }
 .m-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 .m-top { flex: none; position: relative; z-index: 4; padding-top: env(safe-area-inset-top); background: var(--surface); border-bottom: 1px solid var(--m-chrome); }
 .m-hd { height: 56px; padding: 0 16px; display: flex; align-items: center; gap: 8px; }
+.m-hd:has(> .m-back) { gap: 4px; }
+.m-hd-lead + .m-hd-text { margin-left: 2px; }
 .m-hd-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .m-title { font-family: var(--font-title); font-weight: var(--weight-black); font-size: 22px; line-height: 1; letter-spacing: -0.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-bottom: 1px; }
 .m-sub { font-size: 12px; line-height: 1.2; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .m-back { flex: none; width: 44px; height: 44px; margin-left: -12px; display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; color: var(--ink-2); }
 .m-hd-actions { flex: none; display: flex; align-items: center; gap: 4px; }
 .m-hd-actions > .m-iconbtn:last-child { margin-right: -10px; }
+/* Header text actions: drawn 36px tall with a 10px radius; the ::after keeps the tap area at 44px. */
+.m-hd-actions > .m-btn { position: relative; min-height: 36px; height: 36px; padding: 0 12px; border-radius: 10px; }
+.m-hd-actions > .m-btn::after { content: ''; position: absolute; inset: -4px 0; }
+.m-hd-actions > .m-btn svg { width: 16px; height: 16px; }
+/* A header select (Ideas brand filter): the native select keeps a 44px tap area and 16px text; the 36px box is drawn behind it. */
+.m-hd-actions > .m-select { flex: none; }
+.m-hd-actions > .m-select::before { content: ''; position: absolute; inset: 4px 0; border: 1px solid var(--m-control); border-radius: 10px; background: var(--surface); pointer-events: none; }
+.m-hd-actions > .m-select select { position: relative; border-color: transparent; background: transparent; padding: 0 32px 0 12px; }
+.m-hd-actions > .m-select select:focus-visible { outline: none; }
+.m-hd-actions > .m-select:has(select:focus-visible)::before { outline: 2px solid var(--ink); outline-offset: 2px; }
+.m-hd-actions > .m-select .m-select-chev { right: 10px; }
 .m-hd-lead { flex: none; width: 32px; height: 32px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; background: var(--inv); color: var(--inv-ink); }
-.m-hd-status { font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.m-hd-status { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.m-hd-status[data-dirty] { color: var(--amber-ink); }
+.m-hd-status-dot { flex: none; width: 8px; height: 8px; border-radius: 999px; background: var(--amber-ink); }
 
 .m-tb { padding: 8px 16px 10px; display: flex; flex-direction: column; gap: 8px; }
 .m-tb-row, .m-rowgap { display: flex; gap: 8px; min-width: 0; }
 
 .m-body { position: relative; flex: 1; min-height: 0; display: flex; }
-.m-scroll { flex: 1; min-width: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 16px 16px 24px; display: flex; flex-direction: column; gap: 14px; }
-.m-scroll::-webkit-scrollbar { width: 3px; }
-.m-scroll::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.18); border-radius: 3px; }
+.m-scroll { flex: 1; min-width: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 16px 16px 32px; display: flex; flex-direction: column; gap: 18px; }
+.m-scroll[data-gap="20"] { gap: 20px; }
+.m-scroll[data-gap="16"] { gap: 16px; }
+.m-scroll[data-gap="14"] { gap: 14px; }
+.m-scroll[data-gap="10"] { gap: 10px; }
+.m-scroll::-webkit-scrollbar { display: none; }
 .m-scroll > * { flex: none; min-width: 0; }
 .m-scroll[data-fab] { padding-bottom: 88px; }
 .m-scroll[data-save] { padding-bottom: 100px; }
-.m-scroll[data-composer] { padding-bottom: 148px; }
+.m-scroll[data-composer] { padding-top: 20px; padding-bottom: 148px; }
 
 .m-tabbar { flex: none; position: relative; z-index: 3; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 6px 8px max(env(safe-area-inset-bottom), 6px); background: var(--surface); border-top: 1px solid var(--m-chrome); }
 .m-tab { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 48px; font-size: 11px; font-weight: 600; line-height: 1.2; color: var(--muted-2) !important; }
 .m-tab[aria-current="page"] { color: var(--ink) !important; font-weight: 700; }
-.m-tab-badge { position: absolute; top: 2px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--inv); color: var(--inv-ink); font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+/* Icon pill: on every tab so labels line up, filled on the active one. Decorative. */
+.m-tab-ico { flex: none; width: 52px; height: 28px; border-radius: 999px; display: flex; align-items: center; justify-content: center; }
+.m-tab[aria-current="page"] .m-tab-ico { background: var(--m-inset); }
+.m-tab-badge { position: absolute; top: 0; left: calc(50% + 9px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--inv); color: var(--inv-ink); box-shadow: 0 0 0 2px var(--surface); font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
 .m-tab-badge[data-tone="danger"] { background: var(--m-danger); color: #FFFFFF; }
 /* Sections without a phone screen yet keep the desktop page, with the tab bar pinned under it. */
 .m-tabbar-fixed { position: fixed; left: 0; right: 0; bottom: 0; z-index: 38; font-family: var(--font-main); }
@@ -123,12 +149,14 @@ textarea.m-input { padding: 10px 12px; line-height: 1.4; resize: none; }
 .m-row-title { font-size: 15px; font-weight: 600; line-height: 1.3; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .m-row-sub { font-size: 13px; line-height: 1.35; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .m-wrap { white-space: normal !important; }
-.m-menu-row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 14px; font-size: 15px; font-weight: 600; color: var(--ink) !important; width: 100%; border: 0; background: transparent; text-align: left; font-family: inherit; }
+.m-menu-row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 12px 0 14px; font-size: 15px; font-weight: 600; color: var(--ink) !important; width: 100%; border: 0; background: transparent; text-align: left; font-family: inherit; }
 .m-menu-row > svg:first-child { flex: none; color: var(--ink-2); }
+/* Rows in a list card keep the card's divider (the row's own border: 0 would remove it). */
+.m-listcard > .m-menu-row + .m-menu-row { border-top: 1px solid var(--m-row); }
 .m-menu-row > span:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .m-chev { flex: none; color: var(--m-chev); }
 .m-section { display: flex; flex-direction: column; gap: 8px; }
-.m-label { min-height: 24px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 700; line-height: 1.2; letter-spacing: 0.08em; text-transform: uppercase; color: var(--m-ink-5); }
+.m-label { text-wrap: balance; min-height: 24px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 700; line-height: 1.2; letter-spacing: 0.08em; text-transform: uppercase; color: var(--m-ink-5); }
 .m-label a, .m-label button { min-height: 44px; margin: -10px 0; padding: 0 0 0 12px; display: inline-flex; align-items: center; border: 0; background: transparent; font-family: inherit; font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ink) !important; }
 .m-icon-chip { flex: none; width: 36px; height: 36px; border-radius: 10px; background: var(--m-inset); color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; }
 
@@ -171,7 +199,7 @@ textarea.m-input { padding: 10px 12px; line-height: 1.4; resize: none; }
 .m-alert > span { flex: 1; min-width: 0; }
 .m-alert .m-btn { background: var(--surface); color: var(--ink); }
 
-.m-fab { position: absolute; right: 16px; bottom: 16px; z-index: 3; display: inline-flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 20px 0 16px; border: 0; border-radius: 16px; background: var(--inv); color: var(--inv-ink); font-family: inherit; font-size: 15px; font-weight: 600; line-height: 1; box-shadow: 0 8px 24px rgba(0,0,0,0.22); }
+.m-fab { position: absolute; right: 16px; bottom: 16px; z-index: 3; display: inline-flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 18px 0 16px; border: 0; border-radius: 16px; background: var(--inv); color: var(--inv-ink); font-family: inherit; font-size: 15px; font-weight: 600; line-height: 1; box-shadow: 0 8px 24px rgba(0,0,0,0.22); }
 .m-savebar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; display: flex; gap: 8px; padding: 10px 16px; background: var(--surface); border-top: 1px solid var(--m-chrome); }
 .m-savebar > :last-child { flex: 1; }
 
@@ -254,7 +282,7 @@ dialog.m-sheet:focus-visible { outline: none; }
 .m-sheet-scroll { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
 
 /* ---------- Daily ---------- */
-.m-greeting { font-family: var(--font-title); font-weight: var(--weight-black); font-size: 28px; line-height: 1.1; letter-spacing: -0.03em; }
+.m-greeting { font-family: var(--font-title); font-weight: var(--weight-black); font-size: 30px; line-height: 1.08; letter-spacing: -0.03em; text-wrap: balance; }
 .m-dtile { gap: 8px; }
 .m-dtile-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; }
 .m-dtile-ico { border-radius: 7px; }

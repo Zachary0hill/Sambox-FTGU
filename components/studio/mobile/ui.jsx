@@ -1,5 +1,5 @@
 'use client';
-// Shared pieces of the phone layout (handoff/santosstudios-mobile-handoff-2026-12-14, § Component inventory).
+// Shared pieces of the phone layout (handoff/santosstudios-mobile-handoff-2026-12-14, updated to -2026-12-16, § Component inventory).
 // Styles: ./mobile.css. Every control here is 44px or taller and every input renders at 16px.
 import { useId, useRef } from 'react';
 import FocusDialog from '../FocusDialog';
@@ -7,7 +7,7 @@ import { NAV_PATH } from '@/lib/studio/nav-paths';
 import './mobile.css';
 
 export const ICON = {
-  chevDown: 'M6 9l6 6 6-6', chevRight: 'M9 6l6 6-6 6', back: 'M19 12H5M12 19l-7-7 7-7',
+  chevDown: 'M6 9l6 6 6-6', chevRight: 'M9 6l6 6-6 6', chevLeft: 'M15 18l-6-6 6-6', back: 'M19 12H5M12 19l-7-7 7-7',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-4.3-4.3', plus: 'M12 5v14M5 12h14', filter: 'M4 6h16M7 12h10M10 18h4',
   calendar: 'M3 4h18v18H3zM16 2v4M8 2v4M3 10h18', check: 'M5 12.5l4.5 4.5L19 7.5', x: 'M18 6 6 18M6 6l12 12',
   home: 'M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
@@ -52,7 +52,7 @@ export function TabBar({ V, fixed }) {
         const text = t.count > 99 ? '99+' : String(t.count);
         return (
           <a key={t.id} href={NAV_PATH[t.id]} className="m-tab" aria-current={on ? 'page' : undefined} onClick={go(t.id)}>
-            <Icon d={t.icon} size={22} sw={on ? 2.2 : 2} />
+            <span className="m-tab-ico" aria-hidden="true"><Icon d={t.icon} size={22} sw={on ? 2.2 : 2} /></span>
             {t.label}
             {t.count ? (
               <span className="m-tab-badge" data-tone={t.id === 'alerts' ? 'danger' : undefined}>
@@ -68,8 +68,9 @@ export function TabBar({ V, fixed }) {
 }
 
 // The fixed frame every phone screen sits in: header, optional toolbar, the one scroll region, optional floating
-// layer (floating action button, composer, save bar) and the tab bar.
-export function MobileShell({ V, title, sub, back, lead, actions, toolbar, floating, scrollProps, children }) {
+// layer (floating action button, composer, save bar) and the tab bar. `gap` overrides the 18px space between
+// scroll sections where the artboard uses another (Daily and Inbox 20, Brand 16, Content and Projects 14, Ideas 10).
+export function MobileShell({ V, title, sub, back, lead, actions, toolbar, floating, scrollProps, gap, children }) {
   const { set } = V.m;
   return (
     <div className="m-app" data-theme={V.dark ? 'dark' : 'light'}>
@@ -77,7 +78,7 @@ export function MobileShell({ V, title, sub, back, lead, actions, toolbar, float
         <header className="m-hd">
           {back ? (
             <a className="m-back" href={NAV_PATH.menu} aria-label="Back to menu" onClick={(e) => { e.preventDefault(); set({ nav: 'menu', openJob: '' }); }}>
-              <Icon d={ICON.back} size={22} />
+              <Icon d={ICON.chevLeft} size={20} />
             </a>
           ) : null}
           {lead ? <span className="m-hd-lead" aria-hidden="true">{lead}</span> : null}
@@ -90,7 +91,7 @@ export function MobileShell({ V, title, sub, back, lead, actions, toolbar, float
         {toolbar ? <div className="m-tb">{toolbar}</div> : null}
       </div>
       <div className="m-body">
-        <main className="m-scroll" {...scrollProps}>{children}</main>
+        <main className="m-scroll" data-gap={gap || undefined} {...scrollProps}>{children}</main>
         {floating}
       </div>
       <TabBar V={V} />

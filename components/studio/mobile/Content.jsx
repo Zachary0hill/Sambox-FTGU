@@ -162,7 +162,7 @@ export default function Content({ V }) {
 
   return (
     <>
-      <MobileShell V={V} back title="Content" sub={String(pg.note || '').split(SEP).join(' · ')}
+      <MobileShell V={V} back title="Content" gap="14" sub={String(pg.note || '').split(SEP).join(' · ')}
         actions={<>
           {pg.hasGhost ? (
             <button type="button" className={'m-iconbtn' + (busy ? ' m-ct-spin' : '')} aria-label={pg.ghost} aria-busy={busy || undefined} onClick={pg.ghostPick}>
