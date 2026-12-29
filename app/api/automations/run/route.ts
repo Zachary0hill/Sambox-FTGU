@@ -5,7 +5,7 @@ import { cleanupDeletedFiles } from '@/lib/operations/cleanup';
 import { runAutomations } from '@/lib/automations/run';
 import { baseUrlFor } from '@/lib/email/invite';
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 // One runner tick: queues scheduled triggers, then performs queued and due-for-retry automation runs. The board calls
 // it after a change, for the member's own workspace; a scheduler with CRON_SECRET covers every workspace (every 5

@@ -26,6 +26,7 @@ import { computeVals } from '@/lib/studio/vals';
 import { UI_ROLE, first } from '@/lib/studio/model';
 import { css } from '@/lib/studio/css';
 import { NAV_PATH } from '@/lib/studio/nav-paths';
+import { DRIVE_RESULTS, driveResultFrom } from '@/lib/integrations/drive-connect';
 import { usePhone } from './mobile/usePhone';
 
 const PATH_NAV = Object.fromEntries(Object.entries(NAV_PATH).map(([k, v]) => [v, k]));
@@ -55,6 +56,11 @@ const builderPanel = (flowId) => {
   if (q.get('flow') !== flowId || !q.get('panel')) return '';
   return '&panel=' + encodeURIComponent(q.get('panel')) + (q.get('step') ? '&step=' + encodeURIComponent(q.get('step')) : '');
 };
+// Connect Google Drive returns to /admin/workspace?integration=drive&result=…: reopen its card with the outcome.
+const driveReturn = (role) => {
+  const result = typeof window === 'undefined' || role !== 'super_admin' ? null : driveResultFrom(window.location.search);
+  return result ? { wsTab: 'integ', integExpanded: 'drive', integFocus: 'drive', ...(DRIVE_RESULTS[result] ? { integErrors: { drive: DRIVE_RESULTS[result] } } : {}) } : {};
+};
 const readAcct = () => { try { return window.localStorage.getItem(ACCT_KEY) || ''; } catch { return ''; } };
 const initialUi = (c, data, path, project) => {
   const prefs = (c.profile && c.profile.prefs) || {};
@@ -71,7 +77,7 @@ const initialUi = (c, data, path, project) => {
     // The flow builder stays open across a reload (/admin/automations?flow=<id>).
     flowOpen: (typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('flow')) || '',
     // The Automations hub keeps its tab and status filter in the URL (/admin/automations?tab=runs&status=live).
-    ...(typeof window === 'undefined' ? {} : hubFromUrl()), ...autoSub(path || '/'),
+    ...(typeof window === 'undefined' ? {} : hubFromUrl()), ...autoSub(path || '/'), ...driveReturn(c.role),
   };
 };
 const writeAcct = (id) => { try { window.localStorage.setItem(ACCT_KEY, id); } catch { /* storage off */ } };

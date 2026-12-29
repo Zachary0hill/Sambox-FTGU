@@ -422,6 +422,7 @@ function Overview({ V }) {
               <span style={css('font-size: var(--text-caption); font-weight: 600; color: var(--muted-2)')}>Caption</span>
               <textarea rows={4} value={dr.publish.caption} onChange={dr.publish.onCaption} onBlur={dr.publish.saveCaption} readOnly={dr.publish.readOnly} placeholder="What the post says on every channel" style={css(V.fieldInput + ' min-height: 96px; padding: 10px 14px; line-height: 1.45; resize: vertical; font-family: inherit; background: var(--surface);')}></textarea>
             </label>
+            {dr.publish.canWrite ? <button type="button" disabled={dr.publish.writing} onClick={dr.publish.write} style={css(V.ui.btnGhostStart)}>{dr.publish.writing ? 'Writing the caption…' : 'Write caption'}</button> : null}
             <div role="group" aria-label="Buffer channels" style={css('display: flex; flex-direction: column; gap: 6px')}>
               <span style={css('font-size: var(--text-caption); font-weight: 600; color: var(--muted-2)')}>Channels</span>
               {dr.publish.noChannels ? <p style={css('margin: 0; font-size: 13px; color: var(--muted)')}>{dr.publish.noChannels}</p> : null}
@@ -458,6 +459,8 @@ function Overview({ V }) {
                   {dr.publish.drafts.files.map(f => <option key={f.id} value={f.id}>{f.name} · V{f.version || 1}</option>)}
                 </select>
               </label>
+              {dr.publish.drafts.driveLink && !dr.publish.readOnly && <button type="button" onClick={dr.publish.drafts.importDrive} style={css(V.ui.btnGhostStart)}>Import Final from Drive</button>}
+              {!dr.publish.drafts.driveLink && !dr.publish.drafts.files.length && <small>Upload the Final under Files, or add the project’s Drive folder link to Files &amp; media.</small>}
               {!dr.publish.drafts.approved && <small>The edit must reach Approved before handoff.</small>}
               {!dr.publish.drafts.brandId && <small data-draft-control="destinations" tabIndex={-1}>Choose the project brand to see its draft destinations.</small>}
               {dr.publish.focus === 'connection' && <small data-draft-control="connection" tabIndex={-1}>A Super Admin can connect Buffer in Workspace Settings → Integrations.</small>}

@@ -3,9 +3,13 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { loader } = require('./planning-workflow.test.cjs');
 
-function fixture() {
-  const rows = new Map(), calls = [], copies = [], removed = [];
-  const from = () => ({
+class CaptionError extends Error {}
+function fixture({ caption = 'Caption', write } = {}) {
+  const rows = new Map(), calls = [], copies = [], removed = [], written = [];
+  const from = (table) => ({
+    // project_publish gives the caption; buffer_publications gives the drafts already made.
+    select: () => { const q = { eq: () => q, maybeSingle: async () => ({ data: { caption } }),
+      in: async (_key, statuses) => ({ data: table === 'buffer_publications' ? [...rows].filter(([, v]) => statuses.includes(v.status)).map(([channel_id]) => ({ channel_id })) : [] }) }; return q; },
     update(patch) {
       let id;
       const q = {
@@ -36,9 +40,10 @@ function fixture() {
       getPublicUrl: path => ({ data: { publicUrl: 'https://media.example/' + path } }),
     }) },
   };
-  const load = loader({ '@/lib/supabase/admin': { supabaseAdmin: () => admin }, './secrets': { getIntegration: () => ({ secret: { apiKey: 'fixture' } }) } });
+  const load = loader({ '@/lib/supabase/admin': { supabaseAdmin: () => admin }, './secrets': { getIntegration: () => ({ secret: { apiKey: 'fixture' } }) },
+    '@/lib/projects/caption': { CaptionError, writeCaption: async (...args) => { written.push([...args, rows.size]); if (!write) throw new Error('Unexpected caption'); const got = await write(); caption = got.caption; return got; } } });
   const { draftProjectToBuffer } = load('lib/integrations/buffer-drafts.ts');
-  return { rows, calls, copies, removed, run: test => draftProjectToBuffer({ id: 'project', workspace_id: 'studio' }, { test, runId: 'run' }) };
+  return { rows, calls, copies, removed, written, run: test => draftProjectToBuffer({ id: 'project', workspace_id: 'studio' }, { test, runId: 'run' }) };
 }
 
 test('preview has no effects and retry sends only the definitively rejected channel', async t => {
@@ -80,4 +85,29 @@ test('unexpected returned status and a lost provider response hold their reserva
   assert.equal((await f.run(false)).retry, false);
   assert.deepEqual(f.calls, ['A1','A2']);
   assert.equal(f.removed.length, 0);
+});
+
+test('a blank caption is written before the first draft, once, and a typed one is left alone', async t => {
+  let n = 0;
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ data: { createPost: { __typename: 'PostActionSuccess', post: { id: 'post-' + ++n, status: 'draft' } } } }));
+  const f = fixture({ caption: ' ', write: async () => ({ caption: 'From the script', from: 'script', saved: true }) });
+  assert.match((await f.run(true)).detail, /caption is blank, so one would be written/);
+  assert.equal(f.written.length, 0, 'a preview spends no AI');
+  assert.match((await f.run(false)).detail, /Wrote the caption from the project’s script/);
+  assert.deepEqual(f.written, [['project', 'studio', 0]], 'written before any draft is claimed');
+  await f.run(false); assert.equal(f.written.length, 1);
+  const typed = fixture(); assert.equal((await typed.run(false)).failed, false); assert.equal(typed.written.length, 0);
+  // Every draft already exists, so clearing the caption later does not spend AI on a run that makes nothing.
+  const made = fixture({ caption: '' }); for (const id of ['A1','A2']) made.rows.set(id, { status: 'draft_created', buffer_post_id: 'x' });
+  await made.run(false); assert.equal(made.written.length, 0); assert.equal(n, 4);
+});
+
+test('a caption that cannot be written is noted and the draft is still made', async t => {
+  t.mock.method(console, 'warn', () => {});
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ data: { createPost: { __typename: 'PostActionSuccess', post: { id: 'p', status: 'draft' } } } }));
+  for (const [error, note] of [[new CaptionError('No AI model is connected.'), /no caption: No AI model is connected/], [new Error('internal detail'), /no caption: it could not be written/]]) {
+    const f = fixture({ caption: '', write: async () => { throw error; } }), res = await f.run(false);
+    assert.equal(res.failed, false); assert.match(res.detail, note); assert.doesNotMatch(res.detail, /internal detail/);
+    assert.equal(f.rows.size, 2);
+  }
 });

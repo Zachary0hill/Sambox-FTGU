@@ -14,7 +14,7 @@ export async function googleAccessToken(secret: Secret): Promise<{ token: string
   });
   const body = await res.json().catch(() => null);
   if (!res.ok || !body || typeof body.access_token !== 'string' || !body.access_token) {
-    if (body?.error === 'invalid_grant') throw new Error('Google authorization expired or was revoked. Authorize again and replace the refresh token.');
+    if (body?.error === 'invalid_grant') throw new Error('Google authorization expired or was revoked. Connect the Google account again in Workspace Settings → Integrations.');
     if (body?.error === 'invalid_client') throw new Error('Google rejected the OAuth client ID or client secret. Use the client that issued this refresh token.');
     throw new Error('Google could not refresh access (HTTP ' + res.status + '). Check the client credentials and refresh token.');
   }
