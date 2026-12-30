@@ -3,13 +3,16 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 import { getIntegration } from './secrets';
 import { googleAccessToken } from './providers/google-oauth';
 import { hasDriveScopes } from './drive-connect';
-import { driveFolderName, driveFolderUrl, type DriveRole } from './drive-link';
+import { projectDriveRefs } from './drive-final';
+import { driveFolderName, driveFolderUrl, hasJobCode, type DriveRole } from './drive-link';
 
 // The Google Drive folders this app makes for dropped footage:
 //   Santos Studios/<Client>/<job code> <title>/{Footage,Final}
 //   Santos Studios/<Client>/Shared B-roll/<shoot date>
 // Folders are found again by hidden properties (appProperties, readable only by this app's Google client), never by
 // name, so renaming or moving one in Drive does not make a second. The project's own folder id is kept on the project.
+// A project without a folder first takes one a person made with its number in the name (ownFolder). The app can add
+// files to that folder but not rename, move or delete it.
 // https://developers.google.com/workspace/drive/api/guides/properties
 
 const API = 'https://www.googleapis.com/drive/v3/files';
@@ -22,7 +25,8 @@ export class DriveFolderError extends Error {
 }
 
 type Props = { ssRole: DriveRole } & Record<string, string>;
-type Folder = { id: string; name?: string; trashed?: boolean };
+type Folder = { id: string; name?: string; trashed?: boolean; mimeType?: string; parents?: string[]; appProperties?: Record<string, string>; capabilities?: { canAddChildren?: boolean } };
+const FOLDER_FIELDS = 'id,name,trashed,mimeType,parents,appProperties,capabilities(canAddChildren)';
 export type DriveTarget = 'footage' | 'broll' | 'final';
 export type DriveDestination = { uploadTo: string; folder: { id: string; url: string; name: string } };
 
@@ -37,6 +41,7 @@ export function driveFailure(status: number, body: unknown): DriveFolderError {
   if (/storageQuotaExceeded|teamDriveFileLimitExceeded/.test(reasons)) return new DriveFolderError('The connected Google Drive is full. Free up space there, then retry.', 507, 'quota');
   if (status === 429 || /rateLimitExceeded/i.test(reasons)) return new DriveFolderError('Google Drive is busy. Retry in a minute.', 429, 'busy');
   if (status === 401 || /insufficientPermissions|ACCESS_TOKEN_SCOPE_INSUFFICIENT|authError/.test(reasons)) return new DriveFolderError(RECONNECT, 403, 'reconnect');
+  if (/appNotAuthorizedToFile|insufficientFilePermissions|insufficientParentPermissions/.test(reasons)) return new DriveFolderError('The connected Google account cannot add files to this project’s Drive folder. Make it an Editor of the folder, then retry.', 403, 'no_access');
   if (status === 404) return new DriveFolderError('That folder is no longer in Google Drive.', 404, 'not_found');
   return new DriveFolderError('Google Drive could not finish that (HTTP ' + status + '). Retry in a moment.', 502, 'drive_error');
 }
@@ -73,7 +78,7 @@ const createFolder = (token: string, name: string, parent: string | null, props:
 });
 async function liveFolder(token: string, id: string): Promise<Folder | null> {
   try {
-    const f = await drive<Folder>(token, '/' + encodeURIComponent(id), { fields: 'id,name,trashed' });
+    const f = await drive<Folder>(token, '/' + encodeURIComponent(id), { fields: FOLDER_FIELDS });
     return f.trashed ? null : f;
   } catch (e) { if (e instanceof DriveFolderError && e.code === 'not_found') return null; throw e; }
 }
@@ -107,15 +112,72 @@ async function clientFolder(token: string, ws: string, client: { key: string; na
   return (await ensureFolder(token, driveFolderName(client.name) || 'Client', root, { ssRole: 'client', ssWorkspace: ws, ssClient: client.key })).id;
 }
 
+// A folder a person made that this app may add to, with none of its hidden properties.
+const handMade = (f: Folder) => f.mimeType === FOLDER && !f.trashed && !f.appProperties?.ssRole && f.capabilities?.canAddChildren !== false;
+
+// The folder a person made for this project: the one with the project's number in its name. If several have it, the one
+// linked in Files & media; without a link a person has to choose, because the choice is kept on the project.
+async function ownFolder(token: string, ws: string, p: ProjectRow): Promise<Folder | null> {
+  const [{ refs }, search] = await Promise.all([
+    projectDriveRefs(p.id, ws),
+    drive<{ files?: Folder[] }>(token, '', {
+      q: `mimeType = '${FOLDER}' and trashed = false and name contains ${quote(p.job_code)}`,
+      corpora: 'allDrives', includeItemsFromAllDrives: 'true', pageSize: '100', fields: `files(${FOLDER_FIELDS})`,
+    }),
+  ]);
+  const links = await Promise.all(refs.filter((r) => r.kind === 'folder' && r.id !== p.drive_folder_id).map((r) => liveFolder(token, r.id)));
+  const linked = new Set(links.map((f) => f?.id));
+  const fits = new Map([...links, ...(search.files || [])].flatMap((f) => (f && handMade(f) && hasJobCode(f.name || '', p.job_code) ? [[f.id, f] as const] : [])));
+  if (!fits.size) return null;
+  // A folder named for two projects belongs to the one that took it first, so their Finals never mix.
+  const taken = await supabaseAdmin().from('projects').select('drive_folder_id').eq('workspace_id', ws).in('drive_folder_id', [...fits.keys()]);
+  if (taken.error) throw new Error(taken.error.message);
+  for (const t of taken.data) fits.delete(t.drive_folder_id);
+  const all = [...fits.values()];
+  // "ABC-RLS1 thumbnails" inside "ABC-RLS1 Example" is part of it, not another choice.
+  const top = all.filter((f) => !f.parents?.some((id) => fits.has(id)));
+  const pick = all.find((f) => linked.has(f.id)) || top[0];
+  if (pick && !linked.has(pick.id) && top.length > 1) {
+    throw new DriveFolderError(top.length + ' Google Drive folders have ' + p.job_code + ' in their name. Add the right one’s link to Files & media, or take the number out of the others, then retry.', 409, 'choose_folder');
+  }
+  return pick || null;
+}
+
+// Footage and Final inside the project's folder. Ones a person made there are used by name.
+async function subfolders(token: string, parent: string, projectId: string): Promise<{ footage: string; final: string }> {
+  let inside: Promise<{ files?: Folder[] }> | null = null;
+  const sub = async (role: 'footage' | 'final', name: string, named: RegExp) => {
+    const props: Props = { ssRole: role, ssProject: projectId };
+    const made = await findFolder(token, props);
+    if (made) return made.id;
+    inside ||= drive<{ files?: Folder[] }>(token, '', {
+      q: `mimeType = '${FOLDER}' and trashed = false and ${quote(parent)} in parents`, includeItemsFromAllDrives: 'true', pageSize: '100', fields: `files(${FOLDER_FIELDS})`,
+    });
+    const own = (await inside).files?.find((f) => handMade(f) && named.test((f.name || '').trim()));
+    return (own || await createFolder(token, name, parent, props)).id;
+  };
+  return { footage: await sub('footage', 'Footage', /^(raw )?footage$/i), final: await sub('final', 'Final', /^finals?$/i) };
+}
+
 async function projectDestination(token: string, ws: string, projectId: string, to: DriveTarget): Promise<DriveDestination> {
   const p = await readProject(projectId, ws);
   const live = p.drive_folder_id ? await liveFolder(token, p.drive_folder_id) : null;
   let id = live?.id || '';
-  const name = live?.name || driveFolderName(p.job_code, p.title);
+  let name = live?.name || driveFolderName(p.job_code, p.title);
   if (!id) {
     // A folder whose claim failed on an earlier try is found by its property and used.
     const props: Props = { ssRole: 'project', ssProject: p.id };
-    const found = await findFolder(token, props);
+    let found = await findFolder(token, props);
+    if (!found) {
+      found = await ownFolder(token, ws, p);
+      // Google decides whether the app may add to it. If not, the project gets a folder of the app's own.
+      if (found) await subfolders(token, found.id, p.id).catch((e) => {
+        if (!(e instanceof DriveFolderError) || (e.code !== 'no_access' && e.code !== 'not_found')) throw e;
+        console.warn('drive folder made by hand cannot be used', e.code);
+        found = null;
+      });
+      if (found?.name) name = found.name;
+    }
     const mine = found || await createFolder(token, name, await clientFolder(token, ws, await projectClient(p)), props);
     const claim = await supabaseAdmin().rpc('claim_project_drive_folder', {
       p_workspace: ws, p_project: p.id, p_folder: mine.id, p_url: driveFolderUrl(mine.id), p_name: name, p_replaces: p.drive_folder_id,
@@ -125,9 +187,8 @@ async function projectDestination(token: string, ws: string, projectId: string, 
     // Someone else's drop got there first: use theirs and bin this empty one.
     if (id !== mine.id && !found) await drive(token, '/' + mine.id, {}, { method: 'PATCH', body: { trashed: true } }).catch(() => undefined);
   }
-  const footage = await ensureFolder(token, 'Footage', () => id, { ssRole: 'footage', ssProject: p.id });
-  const final = await ensureFolder(token, 'Final', () => id, { ssRole: 'final', ssProject: p.id });
-  return { uploadTo: to === 'final' ? final.id : footage.id, folder: { id, url: driveFolderUrl(id), name } };
+  const inside = await subfolders(token, id, p.id);
+  return { uploadTo: to === 'final' ? inside.final : inside.footage, folder: { id, url: driveFolderUrl(id), name } };
 }
 
 // The client's B-roll for one shoot day, linked on the project rather than copied into it.

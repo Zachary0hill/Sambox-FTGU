@@ -39,6 +39,9 @@ export function DriveProgress({ projectId, card }) {
 
 // The tray has its own light colours, outside the studio theme.
 export const TRAY_BUTTON = { minHeight: 44, padding: '0 12px', border: '1px solid #ccc', borderRadius: 8, background: '#fff', color: '#111', font: 'inherit', fontSize: 12, fontWeight: 600, cursor: 'pointer' };
+// Blocked by something that stops every project, such as Drive not being connected. A problem with one project's own
+// folder is said on that project instead.
+export const driveDown = (g) => g.done && !!g.blocked && !['choose_folder', 'no_access'].includes(g.blocked.code);
 // Drive refused several projects for the same reason, as after an import: say it once, with one set of buttons.
 export function DriveBlocked({ groups, style }) {
   const n = groups.reduce((m, g) => m + g.failed, 0);

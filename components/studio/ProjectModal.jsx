@@ -604,7 +604,7 @@ function Files({ V, CellPop }) {
             </div>
             <DriveProgress projectId={dr.footage.id} />
             <p style={css('margin: 0; font-size: 12px; line-height: 1.5; color: var(--muted)')}>
-              {dr.footage.url ? 'Clips go in the Footage folder. A finished video goes in the Final folder and is copied to Files; Buffer drafts only use that one.' : 'Drop clips on this window or the project’s card. The first one makes a numbered Drive folder with Footage and Final inside.'}
+              {dr.footage.url ? 'Clips go in the Footage folder. A finished video goes in the Final folder and is copied to Files; Buffer drafts only use that one.' : 'Drop clips on this window or the project’s card. The first one goes to the Drive folder with ' + dr.footage.job + ' in its name, or makes one if there is none. Footage and Final are kept inside it.'}
               {dr.footage.canAdd ? ' Keep this tab open while clips upload. They use the connected Google Drive’s storage.' : ''}
             </p>
           </div>

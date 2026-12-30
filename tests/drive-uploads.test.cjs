@@ -109,6 +109,12 @@ test('when Drive is not connected the whole drop stops and can go to Files inste
   over = ''; await b.drop(files, { useFiles: () => over }); b.lib.saveToFilesInstead('p:footage'); assert.equal(b.lib.getDriveUploads().length, 0); assert.equal(saved.length, 6);
 });
 
+test('a problem with the project’s own folder is said once, not on every clip', async () => {
+  const b = browser({ routes: { open: () => ({ status: 409, body: { error: '2 Google Drive folders have JXS-1 in their name.', code: 'choose_folder' } }) } });
+  const done = await b.drop(Array.from({ length: 6 }, (_, i) => clip(i + '.MOV')));
+  assert.equal(done.blocked.code, 'choose_folder'); assert.equal(done.failed, 6); assert.ok(b.opened.length <= 3);
+});
+
 test('clips already in Drive are counted apart, and canceling stops the rest', async () => {
   const b = browser({ direct: () => 'hang', routes: { open: (o) => (o.name === 'Old.MOV' ? { body: { sessionUrl: null, folder: { id: 'f', url: 'u' } } } : null) } });
   const old = await b.drop([clip('Old.MOV')]); assert.deepEqual([old.uploaded, old.already], [0, 1]);

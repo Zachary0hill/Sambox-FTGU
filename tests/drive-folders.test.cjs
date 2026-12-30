@@ -10,7 +10,7 @@ const DRIVE_SCOPES = 'https://www.googleapis.com/auth/drive.readonly https://www
 
 // A small Google Drive and database: enough of files.list, get, create, update and upload to follow the folders made.
 function fixture({ connected = true, scope = DRIVE_SCOPES, role = 'super_admin', allowed = true, visible = true, project = {}, fields = true } = {}) {
-  const f = { files: [], calls: [], uploads: [], links: [], fail: null, beforeClaim: null };
+  const f = { files: [], calls: [], uploads: [], links: [], fail: null, beforeClaim: null, closed: new Set() };
   const row = (id, over) => ({ id, workspace_id: 'ws', job_code: 'QA-S2612-01', title: 'Close-up: zip/test', film_date: '2026-12-16', channel_id: 'ch', drive_folder_id: null, drive_folder_url: null, frame_project_id: null, frame_asset_id: null, ...over });
   f.projects = { [PID]: row(PID, project), [OTHER]: row(OTHER, { job_code: 'QA-S2612-02', title: 'Second' }) };
   let n = 0;
@@ -61,18 +61,23 @@ function fixture({ connected = true, scope = DRIVE_SCOPES, role = 'super_admin',
       f.add(meta.name, meta.parents[0], { mimeType: init.headers['X-Upload-Content-Type'], size: init.headers['X-Upload-Content-Length'], appProperties: meta.appProperties });
       return reply({}, 200, { location: SESSION + f.uploads.length });
     }
+    const denied = () => reply({ error: { errors: [{ reason: 'appNotAuthorizedToFile' }] } }, 403);
     const id = u.pathname.split('/files/')[1];
     if (id) {
       const file = f.files.find((x) => x.id === id);
       if (!file) return reply({ error: {} }, 404);
+      // drive.file only lets the app change what it made.
+      if (method === 'PATCH' && !file.appProperties.ssRole) return denied();
       if (method === 'PATCH') Object.assign(file, JSON.parse(init.body));
       return reply(file);
     }
-    if (method === 'POST') { const b = JSON.parse(init.body); await new Promise((ok) => setTimeout(ok, 2)); return reply(f.add(b.name, b.parents?.[0], { appProperties: b.appProperties })); }
+    if (method === 'POST') { const b = JSON.parse(init.body); if (f.closed.has(b.parents?.[0])) return denied(); await new Promise((ok) => setTimeout(ok, 2)); return reply(f.add(b.name, b.parents?.[0], { appProperties: b.appProperties })); }
     const q = u.searchParams.get('q');
-    const props = [...q.matchAll(/key='([^']+)' and value='([^']+)'/g)], parent = /'([^']+)' in parents/.exec(q), name = /name = '((?:\\.|[^'])*)'/.exec(q);
+    const props = [...q.matchAll(/key='([^']+)' and value='([^']+)'/g)], parent = /'([^']+)' in parents/.exec(q), name = /name = '((?:\\.|[^'])*)'/.exec(q), has = /name contains '([^']*)'/.exec(q);
     return reply({ files: f.files.filter((x) => !x.trashed && (!q.includes("mimeType = '" + FOLDER) || x.mimeType === FOLDER) && props.every(([, k, v]) => x.appProperties[k] === v) &&
-      (!parent || x.parents[0] === parent[1]) && (!name || x.name === name[1].replace(/\\(.)/g, '$1'))) });
+      (!parent || x.parents[0] === parent[1]) && (!name || x.name === name[1].replace(/\\(.)/g, '$1')) &&
+      // Drive matches the start of any word in a name.
+      (!has || (' ' + x.name.toLowerCase().replace(/[(_]/g, ' ')).includes(' ' + has[1].toLowerCase()))) });
   };
   global.fetch = f.fetch;
   const member = role && { ctx: { role, user_id: 'u', workspace_id: 'ws' }, supabase: { from: () => { const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: visible ? { id: PID, workspace_id: 'ws' } : null }) }; return q; } } };
@@ -107,6 +112,56 @@ test('ten clips dropped at once share one numbered folder, and a second drop reu
   // Another project of the same client goes beside it.
   global.fetch = f.fetch; await f.open('C.MOV', { project: OTHER });
   assert.equal(f.uploads.at(-1).path, 'Santos Studios/Acme Co/QA-S2612-02 Second/Footage'); assert.equal(f.named('Acme Co').length, 1);
+});
+
+test('a folder made by hand with the project number is used, wherever it is', async () => {
+  const f = fixture(), shoots = f.add('Shoots', null), own = f.add('Zip close-ups (qa-s2612-01)', shoots.id);
+  f.add('QA-S2612-01 thumbnails', own.id); f.add('QA-S2612-012 Another', shoots.id); f.add('QA-S2612-01-2 Part two', shoots.id); f.add('QA-S2612-01.mov', shoots.id, { mimeType: 'video/quicktime' });
+  await Promise.all(['A.MOV', 'B.MOV'].map((n) => f.open(n))); await f.open('Cut.mp4', { to: 'final' });
+  assert.deepEqual(f.uploads.map((u) => u.path), ['Footage', 'Footage', 'Final'].map((x) => 'Shoots/Zip close-ups (qa-s2612-01)/' + x));
+  assert.equal(f.projects[PID].drive_folder_id, own.id); assert.deepEqual(f.links.map((l) => l.name), ['Zip close-ups (qa-s2612-01)']);
+  assert.equal(f.named('Santos Studios').length, 0); assert.ok(!f.calls.some((c) => c.startsWith('PATCH')), 'the folder itself is not changed');
+  assert.equal((await f.final.findDriveFinal(PID, 'ws')).file.name, 'Cut.mp4');
+  // The number was taken out of the name later: the project keeps its folder.
+  own.name = 'Renamed'; const again = fixture({ project: { ...f.projects[PID] } }); again.files.push(...f.files); again.links = f.links;
+  await again.open('C.MOV'); assert.equal(again.uploads[0].path, 'Shoots/Renamed/Footage');
+});
+
+test('Footage and Final folders already inside it are used', async () => {
+  const f = fixture(), own = f.add('QA-S2612-01', null); f.add('Raw footage', own.id); f.add('Finals', own.id);
+  await f.open('A.MOV'); await f.open('Cut.mp4', { to: 'final' });
+  assert.deepEqual(f.uploads.map((u) => u.path), ['QA-S2612-01/Raw footage', 'QA-S2612-01/Finals']);
+  assert.equal(f.files.filter((x) => x.mimeType === FOLDER).length, 3); assert.equal((await f.final.findDriveFinal(PID, 'ws')).file.name, 'Cut.mp4');
+});
+
+test('with several folders for one number the linked one is used, else someone has to choose', async () => {
+  const f = fixture(); f.add('QA-S2612-01', f.add('Raw', null).id); const right = f.add('QA-S2612-01', f.add('Projects', null).id);
+  await assert.rejects(f.open('A.MOV'), (e) => e.code === 'choose_folder' && e.status === 409 && /^2 Google Drive folders have QA-S2612-01 in their name/.test(e.message));
+  assert.equal(f.projects[PID].drive_folder_id, null); assert.equal(f.uploads.length, 0); assert.equal(f.files.length, 4, 'nothing was made');
+  f.links = [{ url: 'https://drive.google.com/drive/folders/' + right.id }];
+  await f.open('A.MOV'); assert.equal(f.uploads[0].path, 'Projects/QA-S2612-01/Footage');
+});
+
+test('folders that cannot be the project’s are passed over for one the app makes', async () => {
+  const made = 'Santos Studios/Acme Co/QA-S2612-01 Close-up zip test/Footage';
+  const cases = {
+    'view only': (f) => f.add('QA-S2612-01', null, { capabilities: { canAddChildren: false } }),
+    'in the trash': (f) => f.add('QA-S2612-01', null, { trashed: true }),
+    'linked, but without the number': (f) => { f.links = [{ url: 'https://drive.google.com/drive/folders/' + f.add('Brand assets', null).id }]; },
+    'another project’s already': (f) => { f.projects[OTHER].drive_folder_id = f.add('QA-S2612-01 and QA-S2612-02', null).id; },
+    'refused by Google': (f) => f.closed.add(f.add('QA-S2612-01', null).id),
+  };
+  for (const [name, set] of Object.entries(cases)) {
+    const f = fixture(); set(f); const warn = console.warn; console.warn = () => {};
+    try { await f.open('A.MOV'); } finally { console.warn = warn; }
+    assert.equal(f.uploads[0].path, made, name);
+  }
+});
+
+test('losing the race with a folder made by hand never bins it', async () => {
+  const f = fixture(), own = f.add('QA-S2612-01', null);
+  f.beforeClaim = () => { f.beforeClaim = null; Object.assign(f.projects[PID], { drive_folder_id: f.add('Theirs', null, { appProperties: { ssRole: 'project', ssProject: PID } }).id, drive_folder_url: 'u' }); };
+  await f.open('A.MOV'); assert.equal(own.trashed, false); assert.ok(!f.calls.some((c) => c.startsWith('PATCH')));
 });
 
 test('losing the race uses the other folder and bins the empty one', async () => {

@@ -1,13 +1,13 @@
 'use client';
 import { useEffect, useSyncExternalStore } from 'react';
 import { subscribeUploads, getUploads, getServerUploads, dismissUpload } from '@/lib/studio/uploads';
-import { DriveBlocked, DriveTray, TRAY_BUTTON, useDriveUploads, useNoStrayDrops } from './DriveUploads';
+import { DriveBlocked, DriveTray, TRAY_BUTTON, driveDown, useDriveUploads, useNoStrayDrops } from './DriveUploads';
 export default function UploadStatus() {
   const tasks = useSyncExternalStore(subscribeUploads, getUploads, getServerUploads);
   const drive = useDriveUploads();
   useNoStrayDrops();
   const toDrive = drive.some((g) => !g.done);
-  const stuck = drive.filter((g) => g.done && g.blocked);
+  const stuck = drive.filter(driveDown);
   const busy = toDrive || tasks.some((t) => ['uploading','saving','retrying'].includes(t.status));
   useEffect(() => {
     if (!busy) return;
