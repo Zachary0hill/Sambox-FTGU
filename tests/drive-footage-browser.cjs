@@ -104,7 +104,7 @@ window.renderPage('projects',{view:'kanban'});`;
   }
   await page.evaluate(()=>{window.calls=[];window.renderPage('projects',{openJob:'QA-1',dTab:'assets'});});
   const dialog=page.getByRole('dialog').filter({hasText:'Footage in Google Drive'}).first();await dialog.waitFor();
-  await dialog.getByText(/The first one makes a numbered Drive folder/).waitFor();await fits('footage');await shot('drive-window-empty');
+  await dialog.getByText(/The first one goes to the Drive folder with QA-1 in its name, or makes one/).waitFor();await fits('footage');await shot('drive-window-empty');
   await page.evaluate(()=>window.link());await dialog.getByText(/Buffer drafts only use that one/).waitFor();
   assert.equal(await dialog.getByRole('link',{name:'Open Drive folder'}).getAttribute('href'),'https://drive.google.com/drive/folders/f');
   // The finished video has its own button, and its own side of the window while files are dragged over it.

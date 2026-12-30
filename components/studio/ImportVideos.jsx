@@ -6,7 +6,7 @@ import { IMPORT_ACCEPT, IMPORT_LIMIT, readImportFile } from '../../lib/ideas/imp
 import { BATCH_PROBLEMS, VIDEO_LIMIT, VIDEO_TEMPLATE, addDays, blankVideo, countVideos, parseVideos, repeatsOf, rowFromClip, titleKey, videoProblem } from '../../lib/ideas/import-videos';
 import DateField from './DateField';
 import { Dialog } from './IdeaHandoffs';
-import { DriveBlocked, DriveProgress, clips, size, useDriveUploads } from './DriveUploads';
+import { DriveBlocked, DriveProgress, clips, size, useDriveUploads, driveDown } from './DriveUploads';
 import { isFootage, readDrop } from '../../lib/studio/drive-uploads';
 
 const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
@@ -30,7 +30,7 @@ function Imported({ made, assign, canAssign, canAddFootage, editors, close, stat
   const [error, setError] = useState('');
   const [over, setOver] = useState('');
   const uploads = useDriveUploads().filter(g => made.some(m => m.id === g.projectId));
-  const stuck = uploads.filter(g => g.done && g.blocked);
+  const stuck = uploads.filter(driveDown);
   const open = made.filter(m => !m.editor).length;
   const moving = uploads.some(g => !g.done);
   const give = async () => {

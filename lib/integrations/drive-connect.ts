@@ -3,8 +3,9 @@
 
 export const DRIVE_CALLBACK_PATH = '/api/integrations/drive/callback';
 
-// drive.readonly finds Finals in folders people made themselves. drive.file creates folders and uploads files, and can
-// only change files this app made. Both are asked for at once so the owner signs in a single time.
+// drive.readonly finds folders and Finals people made themselves. drive.file creates folders and uploads files, inside
+// those folders too, and can only change files this app made. Both are asked for at once so the owner signs in a single
+// time.
 const SCOPE = 'https://www.googleapis.com/auth/';
 export const DRIVE_SCOPES = [SCOPE + 'drive.readonly', SCOPE + 'drive.file'];
 // Full Drive access covers both.

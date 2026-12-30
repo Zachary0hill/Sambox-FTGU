@@ -82,4 +82,11 @@ export const isDriveImport = (storagePath: string | null | undefined) => !!stora
 
 // "JXS-S2612-01 Close-up zip": the board's number and title, without characters that break synced folders.
 export const driveFolderName = (...parts: string[]) => parts.join(' ').replace(/[\u0000-\u001f\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120).trim();
+// Whether a folder someone named by hand is a project's: it carries the project's number, in any case and anywhere in
+// the name. "CMP-RLS12" and "CMP-RLS1-2" are other numbers, so neither counts for CMP-RLS1.
+export function hasJobCode(name: string, code: string): boolean {
+  const c = code.trim();
+  if (!/\p{L}/u.test(c) || !/\d/.test(c)) return false;
+  return new RegExp('(?<![\\p{L}\\p{N}])' + c.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + '(?![\\p{L}\\p{N}]|-\\d)', 'iu').test(name);
+}
 export const driveFolderUrl = (id: string) => 'https://drive.google.com/drive/folders/' + id;
