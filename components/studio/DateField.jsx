@@ -1,6 +1,6 @@
 'use client';
 // app: calendar date field for dialogs, in place of the browser's native date input.
-// Value is an ISO day ("2026-10-22") or ''. The panel is fixed to the viewport so a scrolling dialog can't clip it.
+// Value is an ISO day ("2026-10-22") or ''. canClear keeps Clear on with no value, for a field that acts on many records. The panel is fixed to the viewport so a scrolling dialog can't clip it.
 import { useEffect, useRef, useState } from 'react';
 import { css } from '@/lib/studio/css';
 
@@ -13,7 +13,7 @@ const isoOf = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d
 const parse = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
 const shown = (d) => MONTHS[d.getMonth()].slice(0, 3) + ' ' + d.getDate() + ', ' + d.getFullYear();
 
-export default function DateField({ id, value, onChange, placeholder = 'Pick a date', weekStart = 0 }) {
+export default function DateField({ id, value, onChange, placeholder = 'Pick a date', weekStart = 0, canClear = false }) {
   const sel = parse(value);
   const [open, setOpen] = useState(false);
   const [rect, setRect] = useState(null);
@@ -113,7 +113,7 @@ export default function DateField({ id, value, onChange, placeholder = 'Pick a d
               })}
             </div>
             <div style={css('display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line-4);')}>
-              <button type="button" className="fb-ni" onClick={() => { onChange(''); close(true); }} disabled={!sel} style={css(footBtn + ' color: var(--red-ink, #9B1C13);' + (sel ? '' : ' opacity: 0.4; cursor: default;'))}>Clear</button>
+              <button type="button" className="fb-ni" onClick={() => { onChange(''); close(true); }} disabled={!sel && !canClear} style={css(footBtn + ' color: var(--red-ink, #9B1C13);' + (sel || canClear ? '' : ' opacity: 0.4; cursor: default;'))}>Clear</button>
               <button type="button" className="fb-ni" onClick={() => pick(today)} style={css(footBtn + ' color: var(--ink);')}>Today</button>
             </div>
           </div>

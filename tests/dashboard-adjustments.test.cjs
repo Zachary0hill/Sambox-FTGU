@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const { loader, fixture } = require('./planning-workflow.test.cjs');
 const compute = loader()('lib/studio/vals.js').computeVals;
 
-test('project selection follows create permission and duplicating selects only the copies', async () => {
+test('project selection follows project permissions and duplicating selects only the copies', async () => {
   const f = fixture('manager');
   const source = { id: 'source', job: 'QA-1', title: 'Source project', status: 'Scripting', statusId: 'status', g: 'prod', iso: {}, cf: {} };
   f.D.rows = [source];
@@ -31,6 +31,8 @@ test('project selection follows create permission and duplicating selects only t
   f.s.bulkConfirm = true;
   assert.equal(compute(f).bulk.confirm, false);
   f.me.perms.delete('projects:create');
+  assert.equal(compute(f).bulk.canDuplicate, false);
+  f.me.perms.delete('projects:edit');
   assert.equal(selector(), null);
   assert.equal(compute(f).bulk, null);
   f.me.dbRole = 'super_admin';
