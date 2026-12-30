@@ -132,6 +132,10 @@ html[data-floating-drag] * { cursor: grabbing !important }
 .fb-bulk-kbd { padding: 3px 6px; border: 1px solid var(--border); border-radius: 6px; font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1; color: var(--muted) }
 @media (prefers-reduced-motion: reduce) { .fb-bulk, .fb-bulk-n { animation: none } .fb-lsel { transition: none } }
 @media (max-width: 640px) { .fb-bulk-kbd { display: none } .fb-bulk-dock { bottom: 12px } }
+/* The Projects table's bulk bar: its Status, Editor and Edit deadline pickers match the buttons beside them. */
+.bulk-edit > button, .bulk-edit-due > div > button:first-child { min-width: 0 !important; min-height: 36px !important; padding: 0 8px 0 12px !important; gap: 4px !important; border-color: transparent !important; border-radius: 10px !important; background: var(--inv-faint) !important; font-size: 13px !important }
+.bulk-edit > button > *, .bulk-edit-due > div > button:first-child > * { color: var(--inv) !important; font-weight: 700 !important }
+.bulk-edit-due > div > button:first-child { padding-right: 12px !important; gap: 8px !important }
 .fb-ycard .fb-ypri { transition: left .12s ease }
 .fb-ycard:hover .fb-ysel, .fb-ycard:focus-within .fb-ysel, .fb-selecting .fb-ysel { opacity: 1 }
 .fb-ycard:hover .fb-ypri, .fb-ycard:focus-within .fb-ypri, .fb-selecting .fb-ypri { left: 50px }

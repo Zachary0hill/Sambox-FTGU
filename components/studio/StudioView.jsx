@@ -4694,7 +4694,7 @@ export default function StudioView({ V }) {
                         </>
                       ) : null}
                       {/* app: bulk actions for the table checkboxes */}
-                      {V.bulk ? <BulkBar b={V.bulk} /> : null}
+                      {V.bulk ? <BulkBar b={V.bulk} dd={V.dd} /> : null}
                     </div>
                   </>
                 ) : null}
@@ -5268,21 +5268,35 @@ export default function StudioView({ V }) {
 // app: the board's cell editor popover, shared by table cells and the project modal's header and properties rail.
 // Select fields use SelectPicker, Status the StatusPicker, typed fields CellEditor, the rest the list / date / text panel.
 const BAR_BTN = 'flex: none; min-height: 36px; padding: 0 12px; border: 0; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap;';
-function BulkBar({ b }) {
+// Centered with margins, not a transform: a transform would pin the calendar to the bar instead of the screen.
+function BulkBar({ b, dd }) {
   return (
-    <div role="region" aria-label="Selected projects" style={css("position: fixed; z-index: 81; left: 50%; bottom: 28px; transform: translateX(-50%); max-width: calc(100vw - 32px); box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-radius: 14px; background: var(--inv); color: var(--inv-ink); font-size: 14px; box-shadow: 0 12px 32px rgba(0,0,0,0.24)")}>
+    <div role="region" aria-label="Selected projects" style={css("position: fixed; z-index: 81; left: 16px; right: 16px; bottom: 28px; width: fit-content; margin: 0 auto; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-radius: 14px; background: var(--inv); color: var(--inv-ink); font-size: 14px; box-shadow: 0 12px 32px rgba(0,0,0,0.24)")}>
       {b.confirm ? (
         <>
           <span role="alert" style={css("min-width: 0; max-width: 460px; font-weight: 600")}>{b.confirmText}</span>
           <button type="button" onClick={b.cancelDelete} style={css(BAR_BTN + " background: var(--inv-faint); color: var(--inv);")}>Cancel</button>
           <button type="button" onClick={b.del} style={css(BAR_BTN + " background: #D93025; color: #FFFFFF;")}>{b.deleteText}</button>
         </>
+      ) : b.edit ? (
+        <>
+          <span role="alert" style={css("min-width: 0; max-width: 520px; padding: 4px 0")}>
+            <span style={css("font-weight: 700")}>{b.edit.question}</span>
+            {b.edit.note ? <span style={css("display: block; margin-top: 2px; font-size: 13px; line-height: 1.4")}>{b.edit.note}</span> : null}
+          </span>
+          {b.edit.busy ? null : <button type="button" onClick={b.edit.cancel} style={css(BAR_BTN + " background: transparent; color: var(--inv-ink);")}>Cancel</button>}
+          <button type="button" onClick={b.edit.go} disabled={b.edit.busy} style={css(BAR_BTN + " background: var(--inv-faint); color: var(--inv);" + (b.edit.busy ? " opacity: 0.55; cursor: default;" : ""))}>{b.edit.action}</button>
+        </>
       ) : (
         <>
           <span style={css("font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap")}>{b.countText}</span>
           {b.canSelectAll ? <button type="button" onClick={b.selectAll} style={css(BAR_BTN + " background: transparent; color: var(--inv-ink); text-decoration: underline; text-underline-offset: 3px;")}>{b.selectAllText}</button> : null}
           <span aria-hidden="true" style={css("width: 1px; height: 20px; background: var(--inv-faint)")}></span>
-          <button type="button" onClick={b.duplicate} disabled={b.duplicateOff} title="Copy the brief, script, client, type and custom columns into new projects. Status, dates and assignments start fresh." style={css(BAR_BTN + " background: var(--inv-faint); color: var(--inv);" + (b.duplicateOff ? " opacity: 0.55; cursor: default;" : ""))}>{b.duplicateText}</button>
+          <DD d={dd.bulkStatus} id="bulk-status" className="bulk-edit" />
+          <DD d={dd.bulkEditor} id="bulk-editor" className="bulk-edit" />
+          {b.due ? <div className="bulk-edit-due"><DateField id="bulk-due" value="" onChange={b.due} placeholder="Edit deadline" weekStart={b.weekStart} canClear /></div> : null}
+          {dd.bulkStatus || dd.bulkEditor ? <span aria-hidden="true" style={css("width: 1px; height: 20px; background: var(--inv-faint)")}></span> : null}
+          {b.canDuplicate ? <button type="button" onClick={b.duplicate} disabled={b.duplicateOff} title="Copy the brief, script, client, type and custom columns into new projects. Status, dates and assignments start fresh." style={css(BAR_BTN + " background: var(--inv-faint); color: var(--inv);" + (b.duplicateOff ? " opacity: 0.55; cursor: default;" : ""))}>{b.duplicateText}</button> : null}
           {b.archive ? <button type="button" onClick={b.archive} style={css(BAR_BTN + " background: var(--inv-faint); color: var(--inv);")}>{b.archiveText}</button> : null}
           {b.askDelete ? <button type="button" onClick={b.askDelete} style={css(BAR_BTN + " background: #D93025; color: #FFFFFF;")}>Delete</button> : null}
           <button type="button" aria-label="Clear selection" onClick={b.clear} style={css(BAR_BTN + " width: 36px; padding: 0; background: transparent; color: var(--inv-ink); font-size: 18px; line-height: 1;")}>×</button>
